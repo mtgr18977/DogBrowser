@@ -1,2 +1,62 @@
-# DogBrowser
-Sniffes the web.
+# Dog Browser 🐕
+
+Um browser nativo para Windows sem abas: toda a navegação vive numa árvore de páginas na barra lateral, as **farejadas**. Cada link aberto vira uma página logo abaixo da página de onde veio, então o histórico é a própria forma da árvore. Bloqueio de anúncios nativo com EasyList, EasyPrivacy e as listas do uBlock Origin.
+
+> Status: MVP em construção. Veja o [plano de implementação](https://claude.ai/artifact/VaDYybm8vsGpyNQ3Q4XKjB).
+
+## Como usar
+
+| Ação | Como |
+|---|---|
+| Abrir endereço ou buscar | `Ctrl+L` (ou `Ctrl+T`), digitar e `Enter`: nova página no fim da farejada atual |
+| Abrir na página atual | `Shift+Enter` na caixa de endereço |
+| Abrir link | Clique: nova página abaixo da atual |
+| Abrir link ao lado (side trail) | `Shift+clique` |
+| Abrir link em segundo plano | `Ctrl+clique` ou botão do meio |
+| Duplicar página já aberta | `Alt+clique` (sem isso, o Dog foca a página que já existe) |
+| Fechar página e as de baixo | `Ctrl+W`, ou `Del` na árvore |
+| Desfazer fechamento | `Ctrl+Shift+T` (fica guardado por 30 dias) |
+| Nova farejada | `Ctrl+Shift+N` |
+| Esconder a barra lateral | `Ctrl+Shift+B` |
+| Renomear, emoji, copiar como Markdown, regras do site | Clique direito no item da árvore |
+
+Em web apps (Gmail, Fastmail, Claude, YouTube, Google Docs…) cliques comuns ficam na mesma página, como num app; `Ctrl+clique` ainda cria uma página nova. Isso é configurável por site no menu de contexto.
+
+## Arquitetura
+
+```
+src/DogBrowser.Core      Árvore (TrailStore), roteador de navegação, regras por site, SQLite, Markdown
+src/DogBrowser.Adblock   Wrapper C# do motor nativo, download e cache das listas
+native/dogblock          DLL em Rust: C ABI sobre o adblock-rust (Brave)
+src/DogBrowser.App       App WinUI 3 + WebView2
+tests/                   Testes xUnit (rodam em Linux e Windows)
+```
+
+- **TrailStore** é a única fonte de verdade. A UI só lê dele, o roteador só escreve nele, e cada mudança vai para o SQLite na hora.
+- **NavigationRouter** decide o destino de cada navegação: popup de login fora da árvore, focar página existente, filho, irmão ou nova página na farejada.
+- **Pool de WebViews**: no máximo 6 páginas vivas; as outras guardam URL, título, ícone e rolagem e recarregam ao serem abertas. Páginas tocando áudio não são descartadas.
+- **Bloqueador**: cada requisição passa pelo adblock-rust (cerca de 3 µs por requisição com as listas reais); o CSS cosmético entra por uma folha de estilo construída, que o CSP das páginas não bloqueia.
+
+## Compilar
+
+Pré-requisitos: Windows 10 1809+ ou 11, [.NET 10 SDK](https://dotnet.microsoft.com/download), [Rust](https://rustup.rs), Visual Studio 2022/2026 com a carga "Desenvolvimento de aplicativos WinUI" (ou só o SDK).
+
+```powershell
+cargo build --release --manifest-path native/dogblock/Cargo.toml
+dotnet test --project tests/DogBrowser.Core.Tests
+dotnet test --project tests/DogBrowser.Adblock.Tests
+dotnet publish src/DogBrowser.App -c Release -r win-x64 -p:Platform=x64 -o publish
+.\publish\DogBrowser.exe
+```
+
+O CI (GitHub Actions) compila para x64 e ARM64 e publica o app pronto como artefato de cada execução.
+
+Os dados ficam em `%LOCALAPPDATA%\DogBrowser\Default` (árvore em `dog.db`, perfil do WebView2, listas de bloqueio).
+
+## Licenças de terceiros
+
+- [adblock-rust](https://github.com/brave/adblock-rust), Brave Software, MPL-2.0
+- [EasyList e EasyPrivacy](https://easylist.to/pages/licence.html), The EasyList authors, GPLv3 ou CC BY-SA 3.0
+- [uBlock Origin filters](https://github.com/uBlockOrigin/uAssets), GPLv3
+
+As listas são baixadas pelo app, não embutidas no código.

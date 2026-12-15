@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>DogBrowser.Adblock</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Where cargo puts the native library. CI builds it first; see native/dogblock. -->
+    <DogblockNativeDir>$(MSBuildThisFileDirectory)..\..\native\dogblock\target\release\</DogblockNativeDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="DogBrowser.Adblock.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="$(DogblockNativeDir)dogblock.dll" Condition="Exists('$(DogblockNativeDir)dogblock.dll')" Link="dogblock.dll" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(DogblockNativeDir)libdogblock.so" Condition="Exists('$(DogblockNativeDir)libdogblock.so')" Link="libdogblock.so" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(DogblockNativeDir)libdogblock.dylib" Condition="Exists('$(DogblockNativeDir)libdogblock.dylib')" Link="libdogblock.dylib" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

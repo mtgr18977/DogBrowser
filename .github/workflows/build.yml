@@ -1,0 +1,94 @@
+name: build
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    name: Core and ad-block tests (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native/dogblock
+      - name: Native tests
+        run: cargo test --release --manifest-path native/dogblock/Cargo.toml
+      - name: Build native library
+        run: cargo build --release --manifest-path native/dogblock/Cargo.toml
+      - name: Download real filter lists for the benchmark
+        run: |
+          mkdir -p lists
+          curl -fsSL -o lists/easylist.txt https://easylist.to/easylist/easylist.txt
+          curl -fsSL -o lists/easyprivacy.txt https://easylist.to/easylist/easyprivacy.txt
+          curl -fsSL -o lists/filters.txt https://ublockorigin.github.io/uAssets/filters/filters.txt
+          curl -fsSL -o lists/quick-fixes.txt https://ublockorigin.github.io/uAssets/filters/quick-fixes.txt
+          curl -fsSL -o lists/resources.json https://raw.githubusercontent.com/brave/adblock-resources/master/dist/resources.json
+      - name: .NET tests
+        env:
+          DOG_LISTS_DIR: ${{ github.workspace }}/lists
+          DOG_BENCH_OUT: ${{ github.workspace }}/bench.txt
+        run: |
+          dotnet test --project tests/DogBrowser.Core.Tests
+          dotnet test --project tests/DogBrowser.Adblock.Tests
+          echo "### Ad-block benchmark (real lists)" >> "$GITHUB_STEP_SUMMARY"
+          cat bench.txt >> "$GITHUB_STEP_SUMMARY" || true
+
+  app:
+    name: Windows app (${{ matrix.rid }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: win-x64
+            platform: x64
+            rust: x86_64-pc-windows-msvc
+          - rid: win-arm64
+            platform: ARM64
+            rust: aarch64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native/dogblock
+          key: ${{ matrix.rust }}
+      - name: Build native ad-block library
+        shell: pwsh
+        run: |
+          cargo build --release --manifest-path native/dogblock/Cargo.toml --target ${{ matrix.rust }}
+          New-Item -ItemType Directory -Force native/dogblock/target/release | Out-Null
+          Copy-Item native/dogblock/target/${{ matrix.rust }}/release/dogblock.dll native/dogblock/target/release/dogblock.dll
+      - name: Tests on Windows (x64 only)
+        if: matrix.platform == 'x64'
+        run: |
+          dotnet test --project tests/DogBrowser.Core.Tests
+          dotnet test --project tests/DogBrowser.Adblock.Tests
+      - name: Publish app
+        run: dotnet publish src/DogBrowser.App/DogBrowser.App.csproj -c Release -r ${{ matrix.rid }} -p:Platform=${{ matrix.platform }} -o publish/${{ matrix.rid }}
+      - name: Check the native library shipped
+        shell: pwsh
+        run: |
+          if (-not (Test-Path publish/${{ matrix.rid }}/dogblock.dll)) { throw "dogblock.dll missing from the publish folder" }
+          if (-not (Test-Path publish/${{ matrix.rid }}/DogBrowser.exe)) { throw "DogBrowser.exe missing" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DogBrowser-${{ matrix.rid }}
+          path: publish/${{ matrix.rid }}
+          if-no-files-found: error

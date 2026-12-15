@@ -1,0 +1,24 @@
+[package]
+name = "dogblock"
+version = "0.1.0"
+edition = "2021"
+license = "MPL-2.0"
+description = "C ABI wrapper around Brave's adblock-rust engine for Dog Browser"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# single-thread is left off so the engine is Send + Sync: the C# side builds it
+# on a background thread and then uses it from the UI thread.
+adblock = { version = "0.13.7", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
