@@ -61,7 +61,7 @@ public sealed partial class TrailNodeViewModel : INotifyPropertyChanged
     public Microsoft.UI.Xaml.Visibility GlyphVisibility =>
         _favicon is null ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
 
-    public Microsoft.UI.Text.FontWeight Weight => Kind == NodeKind.Page
+    public Windows.UI.Text.FontWeight Weight => Kind == NodeKind.Page
         ? Microsoft.UI.Text.FontWeights.Normal
         : Microsoft.UI.Text.FontWeights.SemiBold;
 

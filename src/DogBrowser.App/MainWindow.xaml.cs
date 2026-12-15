@@ -34,7 +34,7 @@ public sealed partial class MainWindow : Window, IPageHost
     private readonly Dictionary<long, PageView> _pages = new();
     private readonly LruPool<long> _pool = new(LivePageLimit);
     private readonly HashSet<long> _initiallyExpanded;
-    private readonly DispatcherQueueTimer _saveStateTimer;
+    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _saveStateTimer;
     private long? _currentId;
     private (string Command, DateTime At) _lastCommand;
     private bool _isFullScreen;
