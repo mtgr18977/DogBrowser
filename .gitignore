@@ -6,3 +6,4 @@ lists/
 .vs/
 native/dogblock/target/
 TestResults/
+build/

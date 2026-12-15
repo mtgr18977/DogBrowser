@@ -28,5 +28,7 @@
   <ItemGroup>
     <Content Include="Assets\DogBrowser.ico" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="Browser\page-script.js" LogicalName="DogBrowser.page-script.js" />
+    <!-- Built by tools/build-scriptlets.mjs in CI; optional for local builds. -->
+    <Content Include="..\..\build\scriptlets.json" Link="scriptlets.json" Condition="Exists('..\..\build\scriptlets.json')" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

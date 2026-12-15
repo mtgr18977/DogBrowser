@@ -42,5 +42,8 @@ public static class FilterLists
         null,
         "MPL-2.0 / GPLv3, Brave Software and uBlock Origin contributors");
 
+    /// <summary>For the About page: scriptlets built from uBlock Origin's sources at build time.</summary>
+    public const string ScriptletsCredit = "uBlock Origin scriptlets: GPLv3, Raymond Hill e contribuidores do uBlock Origin";
+
     public static readonly IReadOnlyList<FilterListSource> Default = [EasyList, EasyPrivacy, UBlockFilters, UBlockQuickFixes];
 }

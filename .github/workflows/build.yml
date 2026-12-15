@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [main, "claude/**"]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -26,9 +26,20 @@ jobs:
         run: cargo test --release --manifest-path native/dogblock/Cargo.toml
       - name: Build native library
         run: cargo build --release --manifest-path native/dogblock/Cargo.toml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build uBlock Origin scriptlets
+        shell: bash
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/gorhill/uBlock.git "$RUNNER_TEMP/ublock"
+          git -C "$RUNNER_TEMP/ublock" sparse-checkout set src/js/resources
+          mkdir -p build
+          node tools/build-scriptlets.mjs "$RUNNER_TEMP/ublock/src/js/resources/scriptlets.js" build/scriptlets.json
       - name: Download real filter lists for the benchmark
         run: |
           mkdir -p lists
+          cp build/scriptlets.json lists/scriptlets.json
           curl -fsSL -o lists/easylist.txt https://easylist.to/easylist/easylist.txt
           curl -fsSL -o lists/easyprivacy.txt https://easylist.to/easylist/easyprivacy.txt
           curl -fsSL -o lists/filters.txt https://ublockorigin.github.io/uAssets/filters/filters.txt
@@ -69,6 +80,16 @@ jobs:
         with:
           workspaces: native/dogblock
           key: ${{ matrix.rust }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build uBlock Origin scriptlets
+        shell: bash
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/gorhill/uBlock.git "$RUNNER_TEMP/ublock"
+          git -C "$RUNNER_TEMP/ublock" sparse-checkout set src/js/resources
+          mkdir -p build
+          node tools/build-scriptlets.mjs "$RUNNER_TEMP/ublock/src/js/resources/scriptlets.js" build/scriptlets.json
       - name: Build native ad-block library
         shell: pwsh
         run: |
@@ -87,6 +108,7 @@ jobs:
         run: |
           if (-not (Test-Path publish/${{ matrix.rid }}/dogblock.dll)) { throw "dogblock.dll missing from the publish folder" }
           if (-not (Test-Path publish/${{ matrix.rid }}/DogBrowser.exe)) { throw "DogBrowser.exe missing" }
+          if (-not (Test-Path publish/${{ matrix.rid }}/scriptlets.json)) { throw "scriptlets.json missing" }
       - uses: actions/upload-artifact@v4
         with:
           name: DogBrowser-${{ matrix.rid }}

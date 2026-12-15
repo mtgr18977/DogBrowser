@@ -137,16 +137,22 @@ public sealed class AdblockService : IDisposable
     }
 
     /// <summary>
-    /// File name, in the cache folder, of extra scriptlet resources built from uBlock Origin
-    /// (see tools/README.md). Optional: without it, scriptlet filters that need them are skipped.
+    /// File name of the scriptlet resources built from uBlock Origin by tools/build-scriptlets.mjs.
+    /// Looked for in the cache folder first, then next to the app (<see cref="BundledDir"/>).
+    /// Without it, scriptlet filters (such as the ones removing YouTube video ads) are skipped.
     /// </summary>
     public const string ScriptletsFile = "scriptlets.json";
 
+    /// <summary>Folder with files shipped with the app; defaults to the app folder.</summary>
+    public string BundledDir { get; init; } = AppContext.BaseDirectory;
+
     private void LoadResources(AdblockEngine engine)
     {
+        var scriptlets = Path.Combine(_cacheDir, ScriptletsFile);
+        if (!File.Exists(scriptlets))
+            scriptlets = Path.Combine(BundledDir, ScriptletsFile);
         // adblock-rust replaces resources on each call, so merge the JSON arrays first.
-        var parts = new[] { FilterLists.Resources.Id, ScriptletsFile }
-            .Select(f => Path.Combine(_cacheDir, f))
+        var parts = new[] { Path.Combine(_cacheDir, FilterLists.Resources.Id), scriptlets }
             .Where(File.Exists)
             .Select(f => File.ReadAllText(f).Trim())
             .Where(t => t.StartsWith('[') && t.EndsWith(']') && t.Length > 2)
