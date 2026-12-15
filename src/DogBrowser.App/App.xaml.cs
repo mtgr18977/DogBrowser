@@ -12,6 +12,7 @@ public partial class App : Application
 
     /// <summary>Set by --smoke-test: CI launches the real app and checks that the window loads.</summary>
     private string? _smokeFile;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _smokeTimer;
 
     public App()
     {
@@ -135,7 +136,8 @@ public partial class App : Application
             _ = _services.Adblock.StartAsync();
             _window.OpenFromOutside("https://example.com/");
 
-            var timer = _window.DispatcherQueue.CreateTimer();
+            // Kept in a field: a timer only referenced by a local can be collected before it fires.
+            var timer = _smokeTimer = _window.DispatcherQueue.CreateTimer();
             timer.Interval = TimeSpan.FromSeconds(15);
             timer.IsRepeating = false;
             timer.Tick += (_, _) =>
