@@ -1,4 +1,5 @@
 using DogBrowser.App.Browser;
+using DogBrowser.App.Theming;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
 
@@ -11,10 +12,17 @@ public partial class App : Application
 
     /// <summary>Set by --smoke-test: CI launches the real app and checks that the window loads.</summary>
     private string? _smokeFile;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _smokeTimer;
 
     public App()
     {
         InitializeComponent();
+        // XAML errors say little on their own: note every resource that failed to resolve.
+        DebugSettings.XamlResourceReferenceFailed += (_, e) =>
+        {
+            try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "DogBrowser-xaml.txt"), e.Message + "\n"); }
+            catch { }
+        };
         UnhandledException += (_, e) =>
         {
             if (_smokeFile is not null)
@@ -44,14 +52,51 @@ public partial class App : Application
             return;
         }
 
-        _services = new BrowserServices(BrowserServices.DefaultProfileDir);
+        var commandLine = cli.Skip(1).ToArray();
+        var screenshotsDir = ScreenshotTour.OutputDir(commandLine);
+        try
+        {
+            Launch(commandLine, screenshotsDir);
+        }
+        catch (Exception e) when (screenshotsDir is not null)
+        {
+            Directory.CreateDirectory(screenshotsDir);
+            var report = Path.Combine(screenshotsDir, "erro.txt");
+            File.WriteAllText(report, e + "\n\n");
+            File.AppendAllText(report, $"App.xaml loaded: DogIconButton={Resources.ContainsKey("DogIconButton")}, merged dictionaries={Resources.MergedDictionaries.Count}\n\n");
+            File.AppendAllText(report, ScreenshotTour.DiagnoseMainWindowXaml());
+            Exit();
+        }
+    }
+
+    private void Launch(string[] commandLine, string? screenshotsDir)
+    {
+        if (screenshotsDir is not null)
+        {
+            // A throwaway profile with a demo tree, so the pictures never show anyone's pages.
+            var profile = Path.Combine(Path.GetTempPath(), $"DogBrowserScreenshots-{Guid.NewGuid():N}");
+            _services = new BrowserServices(profile) { DemoFolder = Path.Combine(profile, "demo") };
+            ScreenshotTour.Seed(_services);
+        }
+        else
+        {
+            _services = new BrowserServices(BrowserServices.DefaultProfileDir);
+        }
+        _services.Theme.Install(Resources);
+
         _window = new MainWindow(_services);
         _window.Closed += (_, _) => _services.Dispose();
         _window.Activate();
 
         _ = _services.Adblock.StartAsync();
 
-        if (UrlFromArguments(System.Environment.GetCommandLineArgs().Skip(1)) is { } url)
+        if (screenshotsDir is not null)
+        {
+            _ = ScreenshotTour.RunAsync(_window, _services, screenshotsDir);
+            return;
+        }
+
+        if (UrlFromArguments(commandLine) is { } url)
             _window.OpenFromOutside(url);
 
         // A second launch (e.g. a link from another app) is redirected here.
@@ -85,12 +130,14 @@ public partial class App : Application
         {
             var profile = Path.Combine(Path.GetTempPath(), "DogBrowserSmoke-" + Guid.NewGuid().ToString("N")[..8]);
             _services = new BrowserServices(profile);
+            _services.Theme.Install(Resources);
             _window = new MainWindow(_services);
             _window.Activate();
             _ = _services.Adblock.StartAsync();
             _window.OpenFromOutside("https://example.com/");
 
-            var timer = _window.DispatcherQueue.CreateTimer();
+            // Kept in a field: a timer only referenced by a local can be collected before it fires.
+            var timer = _smokeTimer = _window.DispatcherQueue.CreateTimer();
             timer.Interval = TimeSpan.FromSeconds(15);
             timer.IsRepeating = false;
             timer.Tick += (_, _) =>

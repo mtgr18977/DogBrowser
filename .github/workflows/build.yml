@@ -126,3 +126,38 @@ jobs:
           name: DogBrowser-${{ matrix.rid }}
           path: publish/${{ matrix.rid }}
           if-no-files-found: error
+      - name: List XAML resources shipped (x64 only)
+        if: ${{ !cancelled() && matrix.platform == 'x64' }}
+        shell: pwsh
+        run: Get-ChildItem publish/${{ matrix.rid }} -Recurse -Include *.pri, *.xbf | Format-Table FullName, Length
+      - name: Screenshots of the real app (x64 only)
+        if: ${{ !cancelled() && matrix.platform == 'x64' }}
+        shell: pwsh
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop } catch { Write-Host "Could not change resolution: $_" }
+          $out = Join-Path $env:RUNNER_TEMP 'screenshots'
+          $p = Start-Process -FilePath publish/${{ matrix.rid }}/DogBrowser.exe -ArgumentList '--screenshots', "`"$out`"" -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill($true); Write-Host '::warning::Screenshot tour timed out' }
+          Write-Host "Exit code: $($p.ExitCode)"
+          $crash = Join-Path $env:TEMP 'DogBrowser-crash.txt'
+          if (Test-Path $crash) { Get-Content $crash }
+          $bisect = Join-Path $env:TEMP 'DogBrowser-xaml-bisect.txt'
+          if (Test-Path $bisect) { Write-Host 'XAML bisect progress (last lines):'; Get-Content $bisect | Select-Object -Last 5 }
+          $xaml = Join-Path $env:TEMP 'DogBrowser-xaml.txt'
+          if (Test-Path $xaml) { Write-Host 'XAML resource failures:'; Get-Content $xaml }
+          Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 2; StartTime = (Get-Date).AddMinutes(-5) } -MaxEvents 5 -ErrorAction SilentlyContinue | Format-List TimeCreated, ProviderName, Message
+          Get-ChildItem $out -ErrorAction SilentlyContinue | Format-Table Name, Length
+          if (Test-Path "$out/erro.txt") { Get-Content "$out/erro.txt"; Write-Host '::warning::Screenshot tour reported an error' }
+          # The images also go into the log as base64, for readers that cannot download artifacts.
+          Get-ChildItem $out -Filter *.png -ErrorAction SilentlyContinue | ForEach-Object {
+            Write-Host "BEGIN-PNG $($_.Name)"
+            Write-Host ([Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)))
+            Write-Host "END-PNG $($_.Name)"
+          }
+      - name: Upload screenshots
+        if: ${{ !cancelled() && matrix.platform == 'x64' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: DogBrowser-screenshots
+          path: ${{ runner.temp }}/screenshots
+          if-no-files-found: warn

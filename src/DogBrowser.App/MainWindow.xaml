@@ -6,20 +6,42 @@
     xmlns:vm="using:DogBrowser.App.ViewModels"
     Title="Dog Browser">
 
-    <Window.SystemBackdrop>
-        <MicaBackdrop />
-    </Window.SystemBackdrop>
-
+    <!-- Minimal chrome: no tabs and no address bar. A thin title strip, the Farejadas tree,
+         and the page on a rounded card. Colors come from ThemeService (Dog*Brush). -->
     <Grid x:Name="RootGrid">
+        <Grid.RowDefinitions>
+            <RowDefinition x:Name="TitleRow" Height="40" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition x:Name="SidebarColumn" Width="300" MinWidth="200" MaxWidth="520" />
+            <ColumnDefinition x:Name="SidebarColumn" Width="280" MinWidth="200" MaxWidth="520" />
             <ColumnDefinition x:Name="SplitterColumn" Width="Auto" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
+        <!-- Title strip: the whole strip drags the window; caption buttons sit on its right. -->
+        <Grid x:Name="TitleBarArea" Grid.Row="0" Grid.ColumnSpan="3" Background="Transparent">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="TitleBrandColumn" Width="280" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="140" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal" Spacing="8" Padding="16,0,0,0" VerticalAlignment="Center">
+                <Image Source="Assets/DogBrowser.ico" Width="16" Height="16" />
+                <TextBlock Text="Dog Browser" FontWeight="SemiBold" Foreground="{StaticResource DogTextBrush}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <FontIcon x:Name="PageLockIcon" Glyph="&#xE72E;" FontSize="11" Foreground="{StaticResource DogMutedBrush}" Visibility="Collapsed" />
+                <TextBlock x:Name="PageSiteText" Foreground="{StaticResource DogMutedBrush}" TextTrimming="CharacterEllipsis" MaxWidth="260" />
+                <TextBlock x:Name="PageSeparator" Text="·" Foreground="{StaticResource DogMutedBrush}" Visibility="Collapsed" />
+                <TextBlock x:Name="PageTitleText" Foreground="{StaticResource DogTextBrush}" TextTrimming="CharacterEllipsis" MaxWidth="560" />
+            </StackPanel>
+        </Grid>
+
         <!-- Sidebar: the Farejadas tree replaces tabs, the address bar and the back button. -->
-        <Grid x:Name="Sidebar" Grid.Column="0" Padding="8,8,4,8" RowSpacing="8">
+        <Grid x:Name="Sidebar" Grid.Row="1" Grid.Column="0" Padding="10,2,6,10" RowSpacing="10">
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
@@ -28,15 +50,24 @@
             <AutoSuggestBox
                 x:Name="CommandBox"
                 Grid.Row="0"
-                PlaceholderText="Endereço ou busca (Ctrl+L)"
+                PlaceholderText="Endereço ou busca"
                 QueryIcon="Find"
                 QuerySubmitted="CommandBox_QuerySubmitted"
                 KeyDown="CommandBox_KeyDown"
-                ToolTipService.ToolTip="Enter abre uma nova página na farejada. Shift+Enter abre na página atual." />
+                ToolTipService.ToolTip="Ctrl+L. Enter abre uma nova página na farejada; Shift+Enter abre na página atual." />
+
+            <Grid Grid.Row="1" Padding="8,0,0,0">
+                <TextBlock Text="FAREJADAS" FontSize="11" FontWeight="SemiBold" CharacterSpacing="60"
+                           Foreground="{StaticResource DogMutedBrush}" VerticalAlignment="Center" />
+                <Button Style="{StaticResource DogIconButton}" HorizontalAlignment="Right" Click="NewTrailhead_Click"
+                        ToolTipService.ToolTip="Nova farejada (Ctrl+Shift+N)" AutomationProperties.Name="Nova farejada">
+                    <FontIcon Glyph="&#xE710;" FontSize="13" />
+                </Button>
+            </Grid>
 
             <TreeView
                 x:Name="Tree"
-                Grid.Row="1"
+                Grid.Row="2"
                 ItemsSource="{x:Bind Roots}"
                 SelectionMode="Single"
                 CanDragItems="True"
@@ -50,33 +81,69 @@
                             ItemsSource="{x:Bind Children}"
                             IsExpanded="{x:Bind IsExpanded, Mode=TwoWay}"
                             ContextRequested="TreeItem_ContextRequested"
+                            MinHeight="30"
+                            Background="{x:Bind RowBackground, Mode=OneWay}"
+                            CornerRadius="7"
                             ToolTipService.ToolTip="{x:Bind Title, Mode=OneWay}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <Image Width="16" Height="16" Source="{x:Bind Favicon, Mode=OneWay}" Visibility="{x:Bind FaviconVisibility, Mode=OneWay}" />
                                 <TextBlock Width="16" Text="{x:Bind Glyph, Mode=OneWay}" Visibility="{x:Bind GlyphVisibility, Mode=OneWay}" TextAlignment="Center" />
-                                <TextBlock Text="{x:Bind Title, Mode=OneWay}" FontWeight="{x:Bind Weight, Mode=OneWay}" TextTrimming="CharacterEllipsis" MaxWidth="230" />
+                                <TextBlock Text="{x:Bind Title, Mode=OneWay}" FontWeight="{x:Bind Weight, Mode=OneWay}" TextTrimming="CharacterEllipsis" MaxWidth="210" />
                             </StackPanel>
                         </TreeViewItem>
                     </DataTemplate>
                 </TreeView.ItemTemplate>
             </TreeView>
 
-            <Grid Grid.Row="2" ColumnSpacing="4">
+            <Grid Grid.Row="3" ColumnSpacing="2" Padding="0,8,0,0" BorderThickness="0,1,0,0" BorderBrush="{StaticResource DogDividerBrush}">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Button Grid.Column="0" Click="NewTrailhead_Click" ToolTipService.ToolTip="Nova farejada (Ctrl+Shift+N)">
-                    <FontIcon Glyph="&#xE710;" FontSize="14" />
-                </Button>
-                <Button Grid.Column="1" Click="Reopen_Click" ToolTipService.ToolTip="Reabrir o que foi fechado (Ctrl+Shift+T)">
+                <Button Grid.Column="0" Style="{StaticResource DogIconButton}" Click="Reopen_Click"
+                        ToolTipService.ToolTip="Reabrir o que foi fechado (Ctrl+Shift+T)" AutomationProperties.Name="Reabrir">
                     <FontIcon Glyph="&#xE7A7;" FontSize="14" />
                 </Button>
-                <TextBlock x:Name="BlockedText" Grid.Column="2" VerticalAlignment="Center" Margin="8,0,0,0"
-                           Style="{ThemeResource CaptionTextBlockStyle}" Opacity="0.7" TextTrimming="CharacterEllipsis" />
-                <Button Grid.Column="3" ToolTipService.ToolTip="Menu">
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="6,0,0,0" VerticalAlignment="Center">
+                    <FontIcon Glyph="&#xEA18;" FontSize="13" Foreground="{StaticResource DogAccentBrush}" />
+                    <TextBlock x:Name="BlockedText" FontSize="12" Foreground="{StaticResource DogMutedBrush}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <Button x:Name="AppearanceButton" Grid.Column="2" Style="{StaticResource DogIconButton}"
+                        ToolTipService.ToolTip="Aparência" AutomationProperties.Name="Aparência">
+                    <FontIcon Glyph="&#xE790;" FontSize="14" />
+                    <Button.Flyout>
+                        <Flyout x:Name="AppearanceFlyout" Placement="TopEdgeAlignedLeft" Opening="AppearanceFlyout_Opening">
+                            <StackPanel Width="276" Spacing="16" Padding="2">
+                                <TextBlock Text="Aparência" FontSize="14" FontWeight="SemiBold" />
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="Tema" FontSize="12" Foreground="{StaticResource DogMutedBrush}" />
+                                    <Grid ColumnSpacing="4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <ToggleButton x:Name="ThemeSystemButton" Grid.Column="0" Content="Sistema" HorizontalAlignment="Stretch" Click="ThemeMode_Click" Tag="System" />
+                                        <ToggleButton x:Name="ThemeLightButton" Grid.Column="1" Content="Claro" HorizontalAlignment="Stretch" Click="ThemeMode_Click" Tag="Light" />
+                                        <ToggleButton x:Name="ThemeDarkButton" Grid.Column="2" Content="Escuro" HorizontalAlignment="Stretch" Click="ThemeMode_Click" Tag="Dark" />
+                                    </Grid>
+                                </StackPanel>
+                                <StackPanel Spacing="8">
+                                    <Grid>
+                                        <TextBlock Text="Cor de destaque" FontSize="12" Foreground="{StaticResource DogMutedBrush}" />
+                                        <TextBlock x:Name="AccentNameText" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                                    </Grid>
+                                    <StackPanel x:Name="AccentSwatches" Orientation="Horizontal" Spacing="12" />
+                                </StackPanel>
+                                <ToggleSwitch x:Name="MicaSwitch" Header="Fundo translúcido (Mica)" OnContent="Ligado" OffContent="Desligado" Toggled="MicaSwitch_Toggled" />
+                                <ToggleSwitch x:Name="PagesSwitch" Header="Pedir aos sites o mesmo tema" OnContent="Ligado" OffContent="Desligado" Toggled="PagesSwitch_Toggled" />
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+                <Button Grid.Column="3" Style="{StaticResource DogIconButton}" ToolTipService.ToolTip="Menu" AutomationProperties.Name="Menu">
                     <FontIcon Glyph="&#xE712;" FontSize="14" />
                     <Button.Flyout>
                         <MenuFlyout Placement="TopEdgeAlignedRight">
@@ -92,19 +159,25 @@
             </Grid>
         </Grid>
 
-        <!-- Drag to resize the sidebar. -->
-        <Border x:Name="Splitter" Grid.Column="1" Width="5" Background="Transparent"
+        <!-- Drag to resize the sidebar. Invisible until hovered. -->
+        <Border x:Name="Splitter" Grid.Row="1" Grid.Column="1" Width="5" Background="Transparent" Opacity="0"
                 PointerPressed="Splitter_PointerPressed" PointerMoved="Splitter_PointerMoved"
                 PointerReleased="Splitter_PointerReleased" PointerEntered="Splitter_PointerEntered" PointerExited="Splitter_PointerExited">
-            <Rectangle Width="1" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" HorizontalAlignment="Center" />
+            <Rectangle Width="1" Fill="{StaticResource DogDividerBrush}" HorizontalAlignment="Center" />
         </Border>
 
-        <!-- Live web views of the most recently used pages; only the current one is visible. -->
-        <Grid x:Name="WebHost" Grid.Column="2">
-            <StackPanel x:Name="EmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
-                <TextBlock Text="🐕" FontSize="64" HorizontalAlignment="Center" />
-                <TextBlock Text="Digite um endereço ou uma busca para começar uma farejada." HorizontalAlignment="Center" Opacity="0.7" />
-            </StackPanel>
-        </Grid>
+        <!-- The page, on a rounded card. Live web views of recent pages; only the current one is visible. -->
+        <Border x:Name="PageCard" Grid.Row="1" Grid.Column="2" Margin="0,0,8,8" CornerRadius="8" BorderThickness="1"
+                BorderBrush="{StaticResource DogDividerBrush}" Background="{StaticResource DogPageBrush}">
+            <Grid x:Name="WebHost">
+                <StackPanel x:Name="EmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+                    <Image Source="Assets/DogBrowser.ico" Width="48" Height="48" Opacity="0.9" />
+                    <TextBlock Text="Para onde vamos farejar?" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center"
+                               Foreground="{StaticResource DogTextBrush}" />
+                    <TextBlock Text="Digite um endereço ou uma busca (Ctrl+L) para começar uma farejada." HorizontalAlignment="Center"
+                               Foreground="{StaticResource DogMutedBrush}" />
+                </StackPanel>
+            </Grid>
+        </Border>
     </Grid>
 </Window>

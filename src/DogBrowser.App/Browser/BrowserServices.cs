@@ -1,4 +1,5 @@
 using DogBrowser.Adblock;
+using DogBrowser.App.Theming;
 using DogBrowser.Core.Navigation;
 using DogBrowser.Core.Persistence;
 using DogBrowser.Core.Sites;
@@ -24,6 +25,7 @@ public sealed class BrowserServices : IDisposable
             Enabled = Db.GetSetting("adblock.enabled") != "false",
         };
         SearchTemplate = Db.GetSetting("search.template") ?? CommandParser.DefaultSearchTemplate;
+        Theme = new ThemeService(Db);
 
         // Closed pages are kept for undo for 30 days.
         Trails.PurgeClosedBefore(DateTimeOffset.UtcNow.AddDays(-30));
@@ -36,6 +38,10 @@ public sealed class BrowserServices : IDisposable
     public NavigationRouter Router { get; }
     public AdblockService Adblock { get; }
     public string SearchTemplate { get; }
+    public ThemeService Theme { get; }
+
+    /// <summary>Screenshot mode only: a folder served as https://demo.dogbrowser/.</summary>
+    public string? DemoFolder { get; init; }
     public CoreWebView2Environment? Environment { get; private set; }
 
     public static string DefaultProfileDir =>

@@ -11,6 +11,8 @@
     <UseWinUI>true</UseWinUI>
     <!-- Unpackaged, self-contained: runs from a folder without installing the Windows App SDK runtime. -->
     <WindowsPackageType>None</WindowsPackageType>
+    <!-- Unpackaged apps still need resources.pri (compiled XAML) next to the exe. -->
+    <EnableMsixTooling>true</EnableMsixTooling>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <SelfContained>true</SelfContained>
     <ApplicationIcon>Assets\DogBrowser.ico</ApplicationIcon>
@@ -28,6 +30,8 @@
   <ItemGroup>
     <Content Include="Assets\DogBrowser.ico" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="Browser\page-script.js" LogicalName="DogBrowser.page-script.js" />
+    <!-- Screenshot mode only: re-parsed with XamlReader to pinpoint a XAML error (line and column). -->
+    <EmbeddedResource Include="MainWindow.xaml" LogicalName="DogBrowser.MainWindow.xaml" />
     <!-- Built by tools/build-scriptlets.mjs in CI; optional for local builds. -->
     <Content Include="..\..\build\scriptlets.json" Link="scriptlets.json" Condition="Exists('..\..\build\scriptlets.json')" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

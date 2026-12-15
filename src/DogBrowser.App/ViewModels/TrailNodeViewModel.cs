@@ -61,9 +61,30 @@ public sealed partial class TrailNodeViewModel : INotifyPropertyChanged
     public Microsoft.UI.Xaml.Visibility GlyphVisibility =>
         _favicon is null ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
 
-    public Windows.UI.Text.FontWeight Weight => Kind == NodeKind.Page
+    public Windows.UI.Text.FontWeight Weight => Kind == NodeKind.Page && !_isCurrent
         ? Microsoft.UI.Text.FontWeights.Normal
         : Microsoft.UI.Text.FontWeights.SemiBold;
+
+    private bool _isCurrent;
+
+    /// <summary>The page shown on the right. Marked on the row itself, whatever the tree's selection.</summary>
+    public bool IsCurrent
+    {
+        get => _isCurrent;
+        set
+        {
+            if (Set(ref _isCurrent, value))
+            {
+                OnPropertyChanged(nameof(RowBackground));
+                OnPropertyChanged(nameof(Weight));
+            }
+        }
+    }
+
+    /// <summary>The theme's selection color (recolored live by ThemeService) for the current page.</summary>
+    public Brush? RowBackground => _isCurrent
+        ? Microsoft.UI.Xaml.Application.Current.Resources["DogSelectedBrush"] as Brush
+        : null;
 
     public bool IsExpanded
     {
