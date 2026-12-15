@@ -400,6 +400,9 @@ public sealed partial class MainWindow : Window, IPageHost
             case "search.template":
                 _s.SearchTemplate = setting.Value;
                 break;
+            case { } key when key.StartsWith("appearance.", StringComparison.Ordinal):
+                _s.Theme.ReloadFromStore(); // theme or accent changed on another computer
+                break;
         }
     }
 
