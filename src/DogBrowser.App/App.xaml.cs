@@ -102,7 +102,10 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            FinishSmokeTest($"fail: {ex}" + (ex is Microsoft.UI.Xaml.Markup.XamlParseException ? XamlProbe.Run() : ""));
+            try { File.WriteAllText(_smokeFile!, $"fail: {ex}\n"); } catch { }
+            if (ex is Microsoft.UI.Xaml.Markup.XamlParseException)
+                XamlProbe.Run(_smokeFile!);
+            Exit();
         }
     }
 

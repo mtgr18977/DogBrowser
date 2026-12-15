@@ -118,6 +118,7 @@ jobs:
           if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "The app did not finish the smoke test in 2 minutes" }
           if (-not (Test-Path $out)) { throw "The app exited (code $($p.ExitCode)) without writing a result" }
           $result = Get-Content $out -Raw
+          Write-Host "exit code: $($p.ExitCode)"
           Write-Host $result
           "### Smoke test`n``````n$result`n``````" >> $env:GITHUB_STEP_SUMMARY
           if (-not $result.StartsWith("ok")) { throw "Smoke test failed" }

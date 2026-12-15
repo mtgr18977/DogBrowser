@@ -29,22 +29,28 @@ internal static partial class XamlProbe
         ("TreeViewItem template", $"<TreeView {Ns}><TreeView.ItemTemplate><DataTemplate><TreeViewItem ToolTipService.ToolTip=\"x\"><StackPanel Orientation=\"Horizontal\" Spacing=\"8\"><Image Width=\"16\" Height=\"16\" /><TextBlock Width=\"16\" TextAlignment=\"Center\" /><TextBlock TextTrimming=\"CharacterEllipsis\" MaxWidth=\"230\" /></StackPanel></TreeViewItem></DataTemplate></TreeView.ItemTemplate></TreeView>"),
     ];
 
-    public static string Run()
+    /// <summary>
+    /// Runs every probe, appending each result to <paramref name="file"/> before the next one,
+    /// so a probe that crashes the process still leaves the earlier results and its own name.
+    /// </summary>
+    public static void Run(string file)
     {
-        var sb = new StringBuilder("\n--- XAML probe ---\n");
-        foreach (var (name, xaml) in Snippets.Prepend(("MainWindow (stripped)", StrippedMainWindow())))
+        File.AppendAllText(file, "\n--- XAML probe ---\n");
+        foreach (var (name, xaml) in Snippets.Append(("MainWindow (stripped)", StrippedMainWindow())))
         {
+            File.AppendAllText(file, "...  " + name + "\n");
+            string line;
             try
             {
                 XamlReader.Load(xaml);
-                sb.Append("ok   ").AppendLine(name);
+                line = "ok   " + name;
             }
             catch (Exception ex)
             {
-                sb.Append("FAIL ").Append(name).Append(": ").AppendLine(ex.Message.Replace("\r", " ").Replace("\n", " "));
+                line = "FAIL " + name + ": " + ex.Message.Replace("\r", " ").Replace("\n", " ");
             }
+            File.AppendAllText(file, line + "\n");
         }
-        return sb.ToString();
     }
 
     private static string StrippedMainWindow()
