@@ -148,6 +148,10 @@ public sealed class ThemeService
             ["TextControlBorderBrush"] = Divider,
             ["TextControlBorderBrushPointerOver"] = Divider,
         };
+        // Top-level keys win over the merged XamlControlsResources; ThemeDictionaries added from
+        // code at run time are not consulted, so set both.
+        foreach (var (key, brush) in overrides)
+            resources[key] = brush;
         foreach (var themeKey in new[] { "Default", "Light", "Dark" })
         {
             if (!resources.ThemeDictionaries.TryGetValue(themeKey, out var existing) || existing is not ResourceDictionary dict)
