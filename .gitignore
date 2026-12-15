@@ -7,3 +7,4 @@ lists/
 native/dogblock/target/
 TestResults/
 build/
+dist/
