@@ -9,7 +9,17 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
 
-            <!-- The Dog*Brush colors are added at startup by ThemeService. -->
+            <!-- Placeholders: ThemeService replaces these with its own brushes at startup,
+                 before any window loads, and recolors them on every theme change. -->
+            <SolidColorBrush x:Key="DogWindowBrush" Color="#EFF1F4" />
+            <SolidColorBrush x:Key="DogPageBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="DogTextBrush" Color="#1B1B1A" />
+            <SolidColorBrush x:Key="DogMutedBrush" Color="#62625E" />
+            <SolidColorBrush x:Key="DogFieldBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="DogDividerBrush" Color="#E2E2DE" />
+            <SolidColorBrush x:Key="DogHoverBrush" Color="#E6E7EA" />
+            <SolidColorBrush x:Key="DogAccentBrush" Color="#A35A22" />
+            <SolidColorBrush x:Key="DogSelectedBrush" Color="#E3DCD6" />
 
             <!-- Quiet icon button: no fill until hovered. -->
             <Style x:Key="DogIconButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">

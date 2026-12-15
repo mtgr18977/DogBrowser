@@ -13,6 +13,12 @@ public partial class App : Application
     public App()
     {
         InitializeComponent();
+        // XAML errors say little on their own: note every resource that failed to resolve.
+        DebugSettings.XamlResourceReferenceFailed += (_, e) =>
+        {
+            try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "DogBrowser-xaml.txt"), e.Message + "\n"); }
+            catch { }
+        };
         UnhandledException += (_, e) =>
         {
             // Never lose the tree because of a UI bug: log and keep running.
