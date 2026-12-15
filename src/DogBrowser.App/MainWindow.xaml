@@ -150,6 +150,7 @@
                             <ToggleMenuFlyoutItem x:Name="AdblockToggle" Text="Bloqueador de anúncios" Click="AdblockToggle_Click" />
                             <MenuFlyoutItem Text="Atualizar listas de bloqueio" Click="UpdateLists_Click" />
                             <MenuFlyoutSeparator />
+                            <MenuFlyoutItem Text="Sincronização entre computadores…" Click="Sync_Click" />
                             <MenuFlyoutItem Text="Importar farejada (Markdown da área de transferência)" Click="ImportMarkdown_Click" />
                             <MenuFlyoutSeparator />
                             <MenuFlyoutItem Text="Sobre o Dog Browser" Click="About_Click" />

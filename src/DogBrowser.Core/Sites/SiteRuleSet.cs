@@ -58,10 +58,33 @@ public sealed class SiteRuleSet
         return new SiteRule(host);
     }
 
+    /// <summary>Saves a rule the user changed now.</summary>
     public void Set(SiteRule rule)
     {
+        rule = rule with { UpdatedAt = DateTimeOffset.UtcNow };
         _rules[rule.Domain] = rule;
         Changed?.Invoke(this, rule);
+    }
+
+    /// <summary>User-changed rules (not the built-in defaults), for sync.</summary>
+    public IReadOnlyList<SiteRule> UserRules => _rules.Values.Where(r => r.UpdatedAt != default).ToList();
+
+    /// <summary>Merges rules from another computer; the most recent change per domain wins.</summary>
+    /// <returns>The rules that changed here.</returns>
+    public IReadOnlyList<SiteRule> Merge(IEnumerable<SiteRule> remote)
+    {
+        var changed = new List<SiteRule>();
+        foreach (var r in remote)
+        {
+            if (string.IsNullOrEmpty(r.Domain) || r.UpdatedAt == default)
+                continue;
+            if (_rules.TryGetValue(r.Domain, out var local) && local.UpdatedAt >= r.UpdatedAt)
+                continue;
+            _rules[r.Domain] = r;
+            changed.Add(r);
+            Changed?.Invoke(this, r);
+        }
+        return changed;
     }
 
     /// <summary>Domains with links-in-place on, for the injected page script.</summary>

@@ -6,6 +6,7 @@ using DogBrowser.Core.Appearance;
 using DogBrowser.Core.Navigation;
 using DogBrowser.Core.Persistence;
 using DogBrowser.Core.Sites;
+using DogBrowser.Core.Sync;
 using DogBrowser.Core.Trails;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Input;
@@ -35,6 +36,7 @@ public sealed partial class MainWindow : Window, IPageHost
     private readonly LruPool<long> _pool = new(LivePageLimit);
     private readonly HashSet<long> _initiallyExpanded;
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _saveStateTimer;
+    private readonly SyncController _sync;
     private long? _currentId;
     private (string Command, DateTime At) _lastCommand;
     private bool _isFullScreen;
@@ -89,7 +91,17 @@ public sealed partial class MainWindow : Window, IPageHost
             if (_currentId is { } id)
                 RevealInTree(id);
         });
-        Closed += (_, _) => SaveWindowState();
+
+        _s.Trails.Reloaded += (_, _) => OnTreeReloaded();
+        _sync = new SyncController(_s, DispatcherQueue);
+        _sync.SettingChanged += OnSyncedSettingChanged;
+        _sync.Start();
+
+        Closed += (_, _) =>
+        {
+            SaveWindowState();
+            _sync.Dispose();
+        };
 
         if (state.CurrentNodeId is { } current && _s.Trails.Get(current) is { IsOpen: true, Kind: NodeKind.Page })
             ShowNode(current);
@@ -344,6 +356,111 @@ public sealed partial class MainWindow : Window, IPageHost
                 }
                 if (!_vms.ContainsKey(top.Id))
                     InsertVm(top);
+                break;
+        }
+    }
+
+    /// <summary>Another computer's changes were merged: rebuild the tree and drop pages that went away.</summary>
+    private void OnTreeReloaded()
+    {
+        var expanded = _vms.Values.Where(v => v.IsExpanded).Select(v => v.Id).ToHashSet();
+        _initiallyExpanded.Clear();
+        _initiallyExpanded.UnionWith(expanded);
+        BuildTree();
+
+        foreach (var id in _pages.Keys.ToList())
+        {
+            if (_s.Trails.Get(id) is { IsOpen: true })
+                continue;
+            _pool.Remove(id);
+            if (_pages.Remove(id, out var page))
+            {
+                WebHost.Children.Remove(page.View);
+                page.Dispose();
+            }
+        }
+
+        if (_currentId is { } cur && _s.Trails.Get(cur) is { IsOpen: true })
+            RevealInTree(cur);
+        else if (_currentId is not null)
+            ShowEmpty();
+    }
+
+    private async void OnSyncedSettingChanged(object? sender, SyncedSetting setting)
+    {
+        switch (setting.Key)
+        {
+            case "adblock.enabled":
+                _s.Adblock.Enabled = setting.Value != "false";
+                AdblockToggle.IsChecked = _s.Adblock.Enabled;
+                foreach (var page in _pages.Values)
+                    await page.RefreshPageScriptAsync();
+                UpdateStatus();
+                break;
+            case "search.template":
+                _s.SearchTemplate = setting.Value;
+                break;
+        }
+    }
+
+    private async void Sync_Click(object sender, RoutedEventArgs e)
+    {
+        var detected = FolderSync.DetectGoogleDriveFolder();
+        var on = _sync.Sync is not null;
+        string Status()
+        {
+            if (_sync.Sync is not { } sync)
+                return detected is null
+                    ? "Desligada. Não encontrei o Google Drive para computador neste PC: instale-o ou escolha outra pasta sincronizada."
+                    : $"Desligada. Encontrei o Google Drive em:\n{detected}";
+            var lines = new List<string>
+            {
+                $"Ligada, na pasta:\n{sync.Folder}",
+                "",
+                $"Este computador: {sync.DeviceName}",
+                $"Última leitura: {sync.LastPull?.ToLocalTime().ToString("g") ?? "—"}",
+                $"Última gravação: {sync.LastPush?.ToLocalTime().ToString("g") ?? "—"}",
+            };
+            if (_sync.LastError is { } err)
+                lines.Add($"Erro: {err}");
+            return string.Join("\n", lines);
+        }
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = Content.XamlRoot,
+            Title = "Sincronização entre computadores",
+            Content = new TextBlock
+            {
+                Text = Status() + "\n\nAs farejadas, as regras por site e as configurações vão num arquivo por computador nessa pasta. O app do Google Drive leva os arquivos para a nuvem; não há login no Dog.",
+                TextWrapping = TextWrapping.Wrap,
+                IsTextSelectionEnabled = true,
+            },
+            PrimaryButtonText = on ? "Sincronizar agora" : "Usar o Google Drive",
+            IsPrimaryButtonEnabled = on || detected is not null,
+            SecondaryButtonText = on ? "Desligar" : "Escolher outra pasta…",
+            CloseButtonText = "Fechar",
+            DefaultButton = ContentDialogButton.Primary,
+        };
+
+        switch (await dialog.ShowAsync())
+        {
+            case ContentDialogResult.Primary when on:
+                _sync.Pull();
+                _sync.Push();
+                break;
+            case ContentDialogResult.Primary:
+                _sync.Enable(detected!);
+                break;
+            case ContentDialogResult.Secondary when on:
+                _sync.Disable();
+                break;
+            case ContentDialogResult.Secondary:
+                var picker = new Windows.Storage.Pickers.FolderPicker();
+                WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
+                picker.FileTypeFilter.Add("*");
+                if (await picker.PickSingleFolderAsync() is { } folder)
+                    _sync.Enable(folder.Path);
                 break;
         }
     }

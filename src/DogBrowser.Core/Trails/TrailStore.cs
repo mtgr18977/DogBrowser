@@ -24,16 +24,42 @@ public sealed class TrailStore
     {
         _repo = repo;
         _clock = clock ?? TimeProvider.System;
+        var missingUid = new List<TrailNode>();
         foreach (var node in repo.LoadAll())
         {
+            if (string.IsNullOrEmpty(node.Uid))
+            {
+                node.Uid = NewUid();
+                if (node.UpdatedAt == default)
+                    node.UpdatedAt = node.CreatedAt;
+                missingUid.Add(node);
+            }
             _nodes[node.Id] = node;
             _nextId = Math.Max(_nextId, node.Id + 1);
         }
-        // Orphans (parent row missing) become roots rather than vanish.
+        RebuildIndexes(out var orphans);
+        missingUid.AddRange(orphans);
+        if (missingUid.Count > 0)
+            repo.Upsert(missingUid.Distinct());
+    }
+
+    /// <summary>
+    /// Rebuilds child lists and the URL index from <see cref="_nodes"/>. Nodes whose parent
+    /// is missing become roots rather than vanish; they are returned so they can be saved.
+    /// </summary>
+    private void RebuildIndexes(out List<TrailNode> orphans)
+    {
+        orphans = new List<TrailNode>();
+        _children.Clear();
+        _roots.Clear();
+        _urlIndex.Clear();
         foreach (var node in _nodes.Values)
         {
             if (node.ParentId is { } pid && !_nodes.ContainsKey(pid))
+            {
                 node.ParentId = null;
+                orphans.Add(node);
+            }
             ChildList(node.ParentId).Add(node);
             Index(node);
         }
@@ -41,8 +67,15 @@ public sealed class TrailStore
             list.Sort(BySortKey);
     }
 
+    private static string NewUid() => Guid.NewGuid().ToString("N");
+
     /// <summary>Raised after each change has been written to the repository.</summary>
     public event EventHandler<TrailChange>? Changed;
+
+    /// <summary>Raised after changes from another computer were merged: re-read the whole tree.</summary>
+    public event EventHandler? Reloaded;
+
+    public IReadOnlyList<Tombstone> Tombstones => _repo.LoadTombstones();
 
     public int Count => _nodes.Count;
 
@@ -151,6 +184,8 @@ public sealed class TrailStore
             node.Title = title;
             changed = true;
         }
+        if (changed)
+            node.UpdatedAt = _clock.GetUtcNow(); // the icon alone is not worth syncing
         if (faviconUrl is not null && faviconUrl != node.FaviconUrl)
         {
             node.FaviconUrl = faviconUrl;
@@ -180,6 +215,7 @@ public sealed class TrailStore
     {
         var node = GetRequired(id);
         node.Title = title.Trim();
+        node.UpdatedAt = _clock.GetUtcNow();
         Save(TrailChangeKind.Updated, node);
     }
 
@@ -187,6 +223,7 @@ public sealed class TrailStore
     {
         var node = GetRequired(id);
         node.Emoji = string.IsNullOrWhiteSpace(emoji) ? null : emoji.Trim();
+        node.UpdatedAt = _clock.GetUtcNow();
         Save(TrailChangeKind.Updated, node);
     }
 
@@ -194,6 +231,7 @@ public sealed class TrailStore
     {
         var node = GetRequired(id);
         node.Note = string.IsNullOrWhiteSpace(note) ? null : note;
+        node.UpdatedAt = _clock.GetUtcNow();
         Save(TrailChangeKind.Updated, node);
     }
 
@@ -228,6 +266,7 @@ public sealed class TrailStore
         foreach (var n in closed)
         {
             n.ClosedAt = now;
+            n.UpdatedAt = now;
             Unindex(n);
         }
         _repo.Upsert(closed);
@@ -256,9 +295,11 @@ public sealed class TrailStore
         var reopened = new List<TrailNode> { node };
         reopened.AddRange(GetDescendants(id).Where(d => d.ClosedAt == stamp));
         reopened.AddRange(GetAncestors(id).Where(a => !a.IsOpen));
+        var reopenedAt = _clock.GetUtcNow();
         foreach (var n in reopened)
         {
             n.ClosedAt = null;
+            n.UpdatedAt = reopenedAt;
             Index(n);
         }
         _repo.Upsert(reopened);
@@ -288,6 +329,7 @@ public sealed class TrailStore
         var position = index < open.Count ? full.IndexOf(open[index]) : full.Count;
         node.ParentId = newParentId;
         node.SortKey = KeyAt(newParentId, position);
+        node.UpdatedAt = _clock.GetUtcNow();
         InsertSorted(ChildList(newParentId), node);
         _repo.Upsert([node]);
         Changed?.Invoke(this, new TrailChange(TrailChangeKind.Moved, node, oldParent));
@@ -306,6 +348,8 @@ public sealed class TrailStore
         }
         ChildList(node.ParentId).Remove(node);
         _repo.Delete(doomed.Select(n => n.Id));
+        var at = _clock.GetUtcNow();
+        _repo.AddTombstones(doomed.Select(n => new Tombstone(n.Uid, at)));
         Changed?.Invoke(this, new TrailChange(TrailChangeKind.Deleted, node, node.ParentId));
     }
 
@@ -320,6 +364,116 @@ public sealed class TrailStore
         return roots.Count;
     }
 
+    // ---- sync ----
+
+    /// <summary>Every node, closed ones included, in the portable form used by sync.</summary>
+    public IReadOnlyList<RemoteNode> ExportForSync() =>
+        _nodes.Values.Select(n => new RemoteNode(
+            n.Uid,
+            n.ParentId is { } p && Get(p) is { } parent ? parent.Uid : null,
+            n.SortKey, n.Kind, n.Title, n.Url, n.Emoji, n.Note, n.FaviconUrl,
+            n.CreatedAt, n.ClosedAt, n.UpdatedAt)).ToList();
+
+    /// <summary>
+    /// Merges nodes and tombstones from another computer. For each node the most recent
+    /// change wins (by <see cref="TrailNode.UpdatedAt"/>). A move that would put a node inside
+    /// itself is ignored. Raises <see cref="Reloaded"/> once if anything changed.
+    /// </summary>
+    /// <returns>How many local nodes were created, changed or deleted.</returns>
+    public int ApplyRemote(IEnumerable<RemoteNode> nodes, IEnumerable<Tombstone> tombstones)
+    {
+        var byUid = _nodes.Values.ToDictionary(n => n.Uid);
+        var localTombs = _repo.LoadTombstones().ToDictionary(t => t.Uid);
+        var changed = new Dictionary<long, TrailNode>();
+        var parentOf = new Dictionary<long, string?>();
+
+        foreach (var r in nodes)
+        {
+            if (string.IsNullOrEmpty(r.Uid))
+                continue;
+            if (localTombs.TryGetValue(r.Uid, out var tomb) && tomb.DeletedAt >= r.UpdatedAt)
+                continue;
+            if (byUid.TryGetValue(r.Uid, out var local))
+            {
+                if (r.UpdatedAt <= local.UpdatedAt)
+                    continue;
+                if (local.Url != r.Url)
+                    Unindex(local);
+            }
+            else
+            {
+                local = new TrailNode { Id = _nextId++, Uid = r.Uid, FaviconUrl = r.FaviconUrl };
+                _nodes[local.Id] = local;
+                byUid[r.Uid] = local;
+            }
+            local.Kind = r.Kind;
+            local.Title = r.Title;
+            local.Url = r.Url;
+            local.Emoji = r.Emoji;
+            local.Note = r.Note;
+            local.CreatedAt = r.CreatedAt;
+            local.ClosedAt = r.ClosedAt;
+            local.SortKey = r.SortKey;
+            local.UpdatedAt = r.UpdatedAt;
+            local.FaviconUrl ??= r.FaviconUrl;
+            parentOf[local.Id] = r.ParentUid;
+            changed[local.Id] = local;
+        }
+
+        foreach (var (id, parentUid) in parentOf)
+        {
+            long? newParent = parentUid is not null && byUid.TryGetValue(parentUid, out var p) ? p.Id : null;
+            if (newParent is { } np && (np == id || IsAncestor(id, np)))
+                continue; // concurrent moves would make a cycle: keep the local place
+            _nodes[id].ParentId = newParent;
+        }
+
+        var deleted = new List<TrailNode>();
+        var newTombs = new List<Tombstone>();
+        foreach (var t in tombstones)
+        {
+            if (!localTombs.TryGetValue(t.Uid, out var known) || known.DeletedAt < t.DeletedAt)
+                newTombs.Add(t);
+            if (byUid.TryGetValue(t.Uid, out var n) && _nodes.ContainsKey(n.Id) && n.UpdatedAt <= t.DeletedAt)
+            {
+                _nodes.Remove(n.Id);
+                changed.Remove(n.Id);
+                deleted.Add(n);
+            }
+        }
+
+        if (changed.Count == 0 && deleted.Count == 0)
+        {
+            if (newTombs.Count > 0)
+                _repo.AddTombstones(newTombs);
+            return 0;
+        }
+
+        RebuildIndexes(out var orphans);
+        foreach (var o in orphans)
+            changed[o.Id] = o;
+        _repo.Upsert(changed.Values);
+        if (deleted.Count > 0)
+            _repo.Delete(deleted.Select(d => d.Id));
+        if (newTombs.Count > 0)
+            _repo.AddTombstones(newTombs);
+        Reloaded?.Invoke(this, EventArgs.Empty);
+        return changed.Count + deleted.Count;
+    }
+
+    /// <summary>True if <paramref name="ancestorId"/> is above <paramref name="id"/> in the tree.</summary>
+    private bool IsAncestor(long ancestorId, long id)
+    {
+        var current = _nodes.GetValueOrDefault(id);
+        for (var guard = 0; current?.ParentId is { } pid && guard < 10_000; guard++)
+        {
+            if (pid == ancestorId)
+                return true;
+            current = _nodes.GetValueOrDefault(pid);
+        }
+        return false;
+    }
+
     // ---- internals ----
 
     private TrailNode NewPage(string url, string? title) => new() { Kind = NodeKind.Page, Url = url, Title = title ?? "" };
@@ -327,8 +481,10 @@ public sealed class TrailStore
     private TrailNode Insert(TrailNode node, long? parentId, long? afterId)
     {
         node.Id = _nextId++;
+        node.Uid = NewUid();
         node.ParentId = parentId;
         node.CreatedAt = _clock.GetUtcNow();
+        node.UpdatedAt = node.CreatedAt;
 
         var siblings = ChildList(parentId);
         var after = afterId is { } a ? siblings.FindIndex(s => s.Id == a) : -1;
@@ -365,8 +521,12 @@ public sealed class TrailStore
     private void Rebalance(long? parentId)
     {
         var list = ChildList(parentId);
+        var now = _clock.GetUtcNow();
         for (var i = 0; i < list.Count; i++)
+        {
             list[i].SortKey = i + 1;
+            list[i].UpdatedAt = now;
+        }
         _repo.Upsert(list);
     }
 

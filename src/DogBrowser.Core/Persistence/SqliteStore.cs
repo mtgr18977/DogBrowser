@@ -4,6 +4,9 @@ using Microsoft.Data.Sqlite;
 
 namespace DogBrowser.Core.Persistence;
 
+/// <summary>A setting value and when it last changed.</summary>
+public sealed record SyncedSetting(string Key, string Value, DateTimeOffset UpdatedAt);
+
 /// <summary>Per-window UI state that is not part of the shared tree.</summary>
 public sealed record WindowState(int WindowId, IReadOnlySet<long> ExpandedNodeIds, long? CurrentNodeId);
 
@@ -13,7 +16,7 @@ public sealed record WindowState(int WindowId, IReadOnlySet<long> ExpandedNodeId
 /// </summary>
 public sealed class SqliteStore : ITrailRepository, IDisposable
 {
-    private const int SchemaVersion = 1;
+    private const int SchemaVersion = 2;
     private readonly SqliteConnection _db;
 
     public SqliteStore(string path)
@@ -34,7 +37,8 @@ public sealed class SqliteStore : ITrailRepository, IDisposable
         var version = Convert.ToInt32(Scalar("PRAGMA user_version"));
         if (version >= SchemaVersion)
             return;
-        Exec("""
+        if (version < 1)
+            Exec("""
             CREATE TABLE IF NOT EXISTS nodes (
                 id INTEGER PRIMARY KEY,
                 parent_id INTEGER NULL,
@@ -69,6 +73,18 @@ public sealed class SqliteStore : ITrailRepository, IDisposable
                 value TEXT NOT NULL
             );
             """);
+        if (version < 2)
+            Exec("""
+                ALTER TABLE nodes ADD COLUMN uid TEXT NULL;
+                ALTER TABLE nodes ADD COLUMN updated_at TEXT NULL;
+                CREATE UNIQUE INDEX IF NOT EXISTS ix_nodes_uid ON nodes(uid);
+                ALTER TABLE site_rules ADD COLUMN updated_at TEXT NULL;
+                ALTER TABLE settings ADD COLUMN updated_at TEXT NULL;
+                CREATE TABLE IF NOT EXISTS tombstones (
+                    uid TEXT PRIMARY KEY,
+                    deleted_at TEXT NOT NULL
+                );
+                """);
         Exec($"PRAGMA user_version = {SchemaVersion}");
     }
 
@@ -77,7 +93,7 @@ public sealed class SqliteStore : ITrailRepository, IDisposable
     public IReadOnlyList<TrailNode> LoadAll()
     {
         using var cmd = _db.CreateCommand();
-        cmd.CommandText = "SELECT id, parent_id, sort_key, kind, title, url, favicon, emoji, note, created_at, last_visited_at, closed_at, scroll_y FROM nodes";
+        cmd.CommandText = "SELECT id, parent_id, sort_key, kind, title, url, favicon, emoji, note, created_at, last_visited_at, closed_at, scroll_y, uid, updated_at FROM nodes";
         using var r = cmd.ExecuteReader();
         var list = new List<TrailNode>();
         while (r.Read())
@@ -97,6 +113,8 @@ public sealed class SqliteStore : ITrailRepository, IDisposable
                 LastVisitedAt = r.IsDBNull(10) ? null : DateTimeOffset.Parse(r.GetString(10)),
                 ClosedAt = r.IsDBNull(11) ? null : DateTimeOffset.Parse(r.GetString(11)),
                 ScrollY = r.GetDouble(12),
+                Uid = r.IsDBNull(13) ? "" : r.GetString(13),
+                UpdatedAt = r.IsDBNull(14) ? default : DateTimeOffset.Parse(r.GetString(14)),
             });
         }
         return list;
@@ -108,15 +126,16 @@ public sealed class SqliteStore : ITrailRepository, IDisposable
         using var cmd = _db.CreateCommand();
         cmd.Transaction = tx;
         cmd.CommandText = """
-            INSERT INTO nodes (id, parent_id, sort_key, kind, title, url, favicon, emoji, note, created_at, last_visited_at, closed_at, scroll_y)
-            VALUES ($id, $parent, $sort, $kind, $title, $url, $favicon, $emoji, $note, $created, $visited, $closed, $scroll)
+            INSERT INTO nodes (id, parent_id, sort_key, kind, title, url, favicon, emoji, note, created_at, last_visited_at, closed_at, scroll_y, uid, updated_at)
+            VALUES ($id, $parent, $sort, $kind, $title, $url, $favicon, $emoji, $note, $created, $visited, $closed, $scroll, $uid, $updated)
             ON CONFLICT(id) DO UPDATE SET
                 parent_id=excluded.parent_id, sort_key=excluded.sort_key, kind=excluded.kind, title=excluded.title,
                 url=excluded.url, favicon=excluded.favicon, emoji=excluded.emoji, note=excluded.note,
-                last_visited_at=excluded.last_visited_at, closed_at=excluded.closed_at, scroll_y=excluded.scroll_y
+                last_visited_at=excluded.last_visited_at, closed_at=excluded.closed_at, scroll_y=excluded.scroll_y,
+                created_at=excluded.created_at, uid=excluded.uid, updated_at=excluded.updated_at
             """;
         var p = new Dictionary<string, SqliteParameter>();
-        foreach (var name in new[] { "$id", "$parent", "$sort", "$kind", "$title", "$url", "$favicon", "$emoji", "$note", "$created", "$visited", "$closed", "$scroll" })
+        foreach (var name in new[] { "$id", "$parent", "$sort", "$kind", "$title", "$url", "$favicon", "$emoji", "$note", "$created", "$visited", "$closed", "$scroll", "$uid", "$updated" })
             p[name] = cmd.Parameters.Add(new SqliteParameter { ParameterName = name });
         foreach (var n in nodes)
         {
@@ -133,6 +152,8 @@ public sealed class SqliteStore : ITrailRepository, IDisposable
             p["$visited"].Value = (object?)n.LastVisitedAt?.ToString("O") ?? DBNull.Value;
             p["$closed"].Value = (object?)n.ClosedAt?.ToString("O") ?? DBNull.Value;
             p["$scroll"].Value = n.ScrollY;
+            p["$uid"].Value = string.IsNullOrEmpty(n.Uid) ? DBNull.Value : n.Uid;
+            p["$updated"].Value = n.UpdatedAt == default ? DBNull.Value : n.UpdatedAt.ToString("O");
             cmd.ExecuteNonQuery();
         }
         tx.Commit();
@@ -151,6 +172,48 @@ public sealed class SqliteStore : ITrailRepository, IDisposable
             cmd.ExecuteNonQuery();
         }
         tx.Commit();
+    }
+
+    public IReadOnlyList<Tombstone> LoadTombstones()
+    {
+        using var cmd = _db.CreateCommand();
+        cmd.CommandText = "SELECT uid, deleted_at FROM tombstones";
+        using var r = cmd.ExecuteReader();
+        var list = new List<Tombstone>();
+        while (r.Read())
+            list.Add(new Tombstone(r.GetString(0), DateTimeOffset.Parse(r.GetString(1))));
+        return list;
+    }
+
+    public void AddTombstones(IEnumerable<Tombstone> tombstones)
+    {
+        using var tx = _db.BeginTransaction();
+        using var cmd = _db.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = """
+            INSERT INTO tombstones (uid, deleted_at) VALUES ($u, $d)
+            ON CONFLICT(uid) DO UPDATE SET deleted_at = MAX(deleted_at, excluded.deleted_at)
+            """;
+        var pu = cmd.Parameters.Add(new SqliteParameter { ParameterName = "$u" });
+        var pd = cmd.Parameters.Add(new SqliteParameter { ParameterName = "$d" });
+        foreach (var t in tombstones)
+        {
+            if (string.IsNullOrEmpty(t.Uid))
+                continue;
+            pu.Value = t.Uid;
+            pd.Value = t.DeletedAt.UtcDateTime.ToString("O");
+            cmd.ExecuteNonQuery();
+        }
+        tx.Commit();
+    }
+
+    /// <summary>Forgets tombstones older than <paramref name="cutoff"/>; every computer has seen them by then.</summary>
+    public void PurgeTombstonesBefore(DateTimeOffset cutoff)
+    {
+        using var cmd = _db.CreateCommand();
+        cmd.CommandText = "DELETE FROM tombstones WHERE deleted_at < $c";
+        cmd.Parameters.AddWithValue("$c", cutoff.UtcDateTime.ToString("O"));
+        cmd.ExecuteNonQuery();
     }
 
     // ---- window state ----
@@ -205,11 +268,14 @@ public sealed class SqliteStore : ITrailRepository, IDisposable
     public IReadOnlyList<SiteRule> LoadSiteRules()
     {
         using var cmd = _db.CreateCommand();
-        cmd.CommandText = "SELECT domain, links_in_place, adblock_paused, popup_policy FROM site_rules";
+        cmd.CommandText = "SELECT domain, links_in_place, adblock_paused, popup_policy, updated_at FROM site_rules";
         using var r = cmd.ExecuteReader();
         var list = new List<SiteRule>();
         while (r.Read())
-            list.Add(new SiteRule(r.GetString(0), r.GetInt32(1) != 0, r.GetInt32(2) != 0, (PopupPolicy)r.GetInt32(3)));
+            list.Add(new SiteRule(r.GetString(0), r.GetInt32(1) != 0, r.GetInt32(2) != 0, (PopupPolicy)r.GetInt32(3))
+            {
+                UpdatedAt = r.IsDBNull(4) ? default : DateTimeOffset.Parse(r.GetString(4)),
+            });
         return list;
     }
 
@@ -217,13 +283,15 @@ public sealed class SqliteStore : ITrailRepository, IDisposable
     {
         using var cmd = _db.CreateCommand();
         cmd.CommandText = """
-            INSERT INTO site_rules (domain, links_in_place, adblock_paused, popup_policy) VALUES ($d, $l, $a, $p)
-            ON CONFLICT(domain) DO UPDATE SET links_in_place=excluded.links_in_place, adblock_paused=excluded.adblock_paused, popup_policy=excluded.popup_policy
+            INSERT INTO site_rules (domain, links_in_place, adblock_paused, popup_policy, updated_at) VALUES ($d, $l, $a, $p, $u)
+            ON CONFLICT(domain) DO UPDATE SET links_in_place=excluded.links_in_place, adblock_paused=excluded.adblock_paused,
+                popup_policy=excluded.popup_policy, updated_at=excluded.updated_at
             """;
         cmd.Parameters.AddWithValue("$d", rule.Domain);
         cmd.Parameters.AddWithValue("$l", rule.LinksInPlace ? 1 : 0);
         cmd.Parameters.AddWithValue("$a", rule.AdblockPaused ? 1 : 0);
         cmd.Parameters.AddWithValue("$p", (int)rule.PopupPolicy);
+        cmd.Parameters.AddWithValue("$u", rule.UpdatedAt == default ? DBNull.Value : rule.UpdatedAt.ToString("O"));
         cmd.ExecuteNonQuery();
     }
 
@@ -237,13 +305,29 @@ public sealed class SqliteStore : ITrailRepository, IDisposable
         return cmd.ExecuteScalar() as string;
     }
 
-    public void SetSetting(string key, string value)
+    public void SetSetting(string key, string value, DateTimeOffset? updatedAt = null)
     {
         using var cmd = _db.CreateCommand();
-        cmd.CommandText = "INSERT INTO settings (key, value) VALUES ($k, $v) ON CONFLICT(key) DO UPDATE SET value = excluded.value";
+        cmd.CommandText = """
+            INSERT INTO settings (key, value, updated_at) VALUES ($k, $v, $u)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+            """;
         cmd.Parameters.AddWithValue("$k", key);
         cmd.Parameters.AddWithValue("$v", value);
+        cmd.Parameters.AddWithValue("$u", (updatedAt ?? DateTimeOffset.UtcNow).ToString("O"));
         cmd.ExecuteNonQuery();
+    }
+
+    /// <summary>All settings with when they last changed, for sync.</summary>
+    public IReadOnlyList<SyncedSetting> LoadSettings()
+    {
+        using var cmd = _db.CreateCommand();
+        cmd.CommandText = "SELECT key, value, updated_at FROM settings";
+        using var r = cmd.ExecuteReader();
+        var list = new List<SyncedSetting>();
+        while (r.Read())
+            list.Add(new SyncedSetting(r.GetString(0), r.GetString(1), r.IsDBNull(2) ? default : DateTimeOffset.Parse(r.GetString(2))));
+        return list;
     }
 
     private void Exec(string sql)
