@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using DogBrowser.App.Browser;
+using DogBrowser.App.Theming;
 using DogBrowser.App.ViewModels;
+using DogBrowser.Core.Appearance;
 using DogBrowser.Core.Navigation;
 using DogBrowser.Core.Persistence;
 using DogBrowser.Core.Sites;
@@ -48,6 +50,18 @@ public sealed partial class MainWindow : Window, IPageHost
 
         AppWindow.SetIcon("Assets/DogBrowser.ico");
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1400, 900));
+
+        // Our own title strip: the window's content runs to the top edge.
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(TitleBarArea);
+        BuildAccentSwatches();
+        ApplyTheme();
+        _s.Theme.Changed += (_, _) => ApplyTheme();
+        _s.Theme.SystemThemeChanged += (_, _) => DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_s.Theme.Settings.Theme == ThemeMode.System)
+                _s.Theme.Refresh();
+        });
 
         var state = _s.Db.LoadWindowState(WindowId);
         _initiallyExpanded = state.ExpandedNodeIds.ToHashSet();
@@ -139,7 +153,7 @@ public sealed partial class MainWindow : Window, IPageHost
         EmptyState.Visibility = Visibility.Collapsed;
 
         _s.Trails.MarkVisited(id);
-        Title = $"{(string.IsNullOrWhiteSpace(node.Title) ? node.Url : node.Title)} – Dog Browser";
+        ShowPageTitle(node);
         UpdateStatus();
         if (focusPage)
             page.View.Focus(FocusState.Programmatic);
@@ -172,7 +186,7 @@ public sealed partial class MainWindow : Window, IPageHost
         foreach (var p in _pages.Values)
             p.View.Visibility = Visibility.Collapsed;
         EmptyState.Visibility = Visibility.Visible;
-        Title = "Dog Browser";
+        ShowPageTitle(null);
         UpdateStatus();
         SaveWindowStateSoon();
     }
@@ -269,7 +283,7 @@ public sealed partial class MainWindow : Window, IPageHost
                 if (_vms.TryGetValue(node.Id, out var vm))
                     vm.Update(node);
                 if (node.Id == _currentId)
-                    Title = $"{(string.IsNullOrWhiteSpace(node.Title) ? node.Url : node.Title)} – Dog Browser";
+                    ShowPageTitle(node);
                 break;
 
             case TrailChangeKind.Moved:
@@ -417,6 +431,10 @@ public sealed partial class MainWindow : Window, IPageHost
             SidebarColumn.MinWidth = 0;
             SidebarColumn.Width = new GridLength(0);
             Splitter.Visibility = Visibility.Collapsed;
+            TitleRow.Height = new GridLength(0);
+            PageCard.Margin = new Thickness(0);
+            PageCard.CornerRadius = new CornerRadius(0);
+            PageCard.BorderThickness = new Thickness(0);
             AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
         }
         else
@@ -424,6 +442,10 @@ public sealed partial class MainWindow : Window, IPageHost
             SidebarColumn.MinWidth = 200;
             SidebarColumn.Width = _sidebarWidth;
             Splitter.Visibility = Visibility.Visible;
+            TitleRow.Height = new GridLength(40);
+            PageCard.Margin = new Thickness(0, 0, 8, 8);
+            PageCard.CornerRadius = new CornerRadius(8);
+            PageCard.BorderThickness = new Thickness(1);
             AppWindow.SetPresenter(AppWindowPresenterKind.Default);
         }
     }
@@ -766,7 +788,7 @@ public sealed partial class MainWindow : Window, IPageHost
 
     private void Splitter_PointerEntered(object sender, PointerRoutedEventArgs e) => Splitter.Opacity = 1;
 
-    private void Splitter_PointerExited(object sender, PointerRoutedEventArgs e) => Splitter.Opacity = 0.8;
+    private void Splitter_PointerExited(object sender, PointerRoutedEventArgs e) => Splitter.Opacity = 0;
 
     // ---------------------------------------------------------------- dialogs
 
@@ -854,4 +876,157 @@ public sealed partial class MainWindow : Window, IPageHost
         var expanded = _vms.Values.Where(v => v.IsExpanded).Select(v => v.Id).ToHashSet();
         _s.Db.SaveWindowState(new WindowState(WindowId, expanded, _currentId));
     }
+
+    // ---------------------------------------------------------------- appearance
+
+    private readonly List<(Accent Accent, Border Ring, Microsoft.UI.Xaml.Shapes.Ellipse Dot, FontIcon Check)> _swatches = new();
+    private bool _updatingAppearance;
+
+    /// <summary>The native window handle (for the screenshot tour).</summary>
+    public nint Hwnd => WinRT.Interop.WindowNative.GetWindowHandle(this);
+
+    /// <summary>Shows the site and the title of the current page in the title strip.</summary>
+    private void ShowPageTitle(TrailNode? node)
+    {
+        if (node is null)
+        {
+            Title = "Dog Browser";
+            PageSiteText.Text = PageTitleText.Text = "";
+            PageLockIcon.Visibility = PageSeparator.Visibility = Visibility.Collapsed;
+            return;
+        }
+        var title = string.IsNullOrWhiteSpace(node.Title) ? "" : node.Title;
+        Title = $"{(title.Length > 0 ? title : node.Url)} – Dog Browser";
+        Uri.TryCreate(node.Url, UriKind.Absolute, out var uri);
+        var host = uri?.Host ?? "";
+        if (host.StartsWith("www.", StringComparison.OrdinalIgnoreCase))
+            host = host[4..];
+        PageSiteText.Text = host;
+        PageTitleText.Text = title;
+        PageLockIcon.Visibility = uri?.Scheme == "https" ? Visibility.Visible : Visibility.Collapsed;
+        PageSeparator.Visibility = host.Length > 0 && title.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void ApplyTheme()
+    {
+        var t = _s.Theme;
+        RootGrid.RequestedTheme = t.ElementTheme;
+        if (t.Settings.Mica)
+        {
+            if (SystemBackdrop is not Microsoft.UI.Xaml.Media.MicaBackdrop)
+                SystemBackdrop = new Microsoft.UI.Xaml.Media.MicaBackdrop();
+            RootGrid.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        }
+        else
+        {
+            SystemBackdrop = null;
+            RootGrid.Background = t.Window;
+        }
+
+        var bar = AppWindow.TitleBar;
+        bar.ButtonBackgroundColor = Microsoft.UI.Colors.Transparent;
+        bar.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;
+        bar.ButtonForegroundColor = t.Text.Color;
+        bar.ButtonInactiveForegroundColor = t.Muted.Color;
+        bar.ButtonHoverBackgroundColor = t.Hover.Color;
+        bar.ButtonHoverForegroundColor = t.Text.Color;
+        bar.ButtonPressedBackgroundColor = t.Divider.Color;
+        bar.ButtonPressedForegroundColor = t.Text.Color;
+
+        foreach (var page in _pages.Values)
+            page.ApplyColorScheme();
+        UpdateAppearanceControls();
+    }
+
+    private void BuildAccentSwatches()
+    {
+        foreach (var accent in Accents.All)
+        {
+            var dot = new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 28, Height = 28 };
+            var check = new FontIcon { Glyph = "", FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            var cell = new Grid();
+            cell.Children.Add(dot);
+            cell.Children.Add(check);
+            var ring = new Border
+            {
+                Width = 36,
+                Height = 36,
+                CornerRadius = new CornerRadius(18),
+                BorderThickness = new Thickness(2),
+                Padding = new Thickness(2),
+                Child = cell,
+            };
+            var button = new Button
+            {
+                Padding = new Thickness(0),
+                BorderThickness = new Thickness(0),
+                CornerRadius = new CornerRadius(18),
+                Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                Content = ring,
+            };
+            ToolTipService.SetToolTip(button, accent.Name);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, accent.Name);
+            button.Click += (_, _) => _s.Theme.Update(_s.Theme.Settings with { AccentId = accent.Id });
+            AccentSwatches.Children.Add(button);
+            _swatches.Add((accent, ring, dot, check));
+        }
+    }
+
+    private void UpdateAppearanceControls()
+    {
+        var t = _s.Theme;
+        _updatingAppearance = true;
+        ThemeSystemButton.IsChecked = t.Settings.Theme == ThemeMode.System;
+        ThemeLightButton.IsChecked = t.Settings.Theme == ThemeMode.Light;
+        ThemeDarkButton.IsChecked = t.Settings.Theme == ThemeMode.Dark;
+        MicaSwitch.IsOn = t.Settings.Mica;
+        PagesSwitch.IsOn = t.Settings.PagesFollowTheme;
+        AccentNameText.Text = t.Settings.Accent.Name;
+        foreach (var (accent, ring, dot, check) in _swatches)
+        {
+            var color = ThemeService.ToColor(accent.For(t.IsDark));
+            var selected = accent == t.Settings.Accent;
+            dot.Fill = new Microsoft.UI.Xaml.Media.SolidColorBrush(color);
+            ring.BorderBrush = new Microsoft.UI.Xaml.Media.SolidColorBrush(selected ? color : Microsoft.UI.Colors.Transparent);
+            check.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
+            check.Foreground = t.IsDark ? t.Page : new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.White);
+        }
+        _updatingAppearance = false;
+    }
+
+    private void AppearanceFlyout_Opening(object sender, object e) => UpdateAppearanceControls();
+
+    private void ThemeMode_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string tag } && Enum.TryParse<ThemeMode>(tag, out var mode))
+            _s.Theme.Update(_s.Theme.Settings with { Theme = mode });
+        UpdateAppearanceControls(); // a toggle button un-checks itself when clicked again
+    }
+
+    private void MicaSwitch_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (!_updatingAppearance)
+            _s.Theme.Update(_s.Theme.Settings with { Mica = MicaSwitch.IsOn });
+    }
+
+    private void PagesSwitch_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (!_updatingAppearance)
+            _s.Theme.Update(_s.Theme.Settings with { PagesFollowTheme = PagesSwitch.IsOn });
+    }
+
+    // ---------------------------------------------------------------- screenshot tour
+
+    public void PrepareForScreenshots()
+    {
+        AppWindow.Resize(new Windows.Graphics.SizeInt32(1280, 800));
+        AppWindow.Move(new Windows.Graphics.PointInt32(40, 40));
+        if (AppWindow.Presenter is OverlappedPresenter p)
+            p.IsAlwaysOnTop = true;
+        Activate();
+    }
+
+    public void ShowAppearance() => AppearanceFlyout.ShowAt(AppearanceButton);
+
+    public void HideAppearance() => AppearanceFlyout.Hide();
 }

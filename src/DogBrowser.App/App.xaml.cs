@@ -1,4 +1,5 @@
 using DogBrowser.App.Browser;
+using DogBrowser.App.Theming;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
 
@@ -27,14 +28,35 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        _services = new BrowserServices(BrowserServices.DefaultProfileDir);
+        var commandLine = System.Environment.GetCommandLineArgs().Skip(1).ToArray();
+        var screenshotsDir = ScreenshotTour.OutputDir(commandLine);
+
+        if (screenshotsDir is not null)
+        {
+            // A throwaway profile with a demo tree, so the pictures never show anyone's pages.
+            var profile = Path.Combine(Path.GetTempPath(), $"DogBrowserScreenshots-{Guid.NewGuid():N}");
+            _services = new BrowserServices(profile) { DemoFolder = Path.Combine(profile, "demo") };
+            ScreenshotTour.Seed(_services);
+        }
+        else
+        {
+            _services = new BrowserServices(BrowserServices.DefaultProfileDir);
+        }
+        _services.Theme.Install(Resources);
+
         _window = new MainWindow(_services);
         _window.Closed += (_, _) => _services.Dispose();
         _window.Activate();
 
         _ = _services.Adblock.StartAsync();
 
-        if (UrlFromArguments(System.Environment.GetCommandLineArgs().Skip(1)) is { } url)
+        if (screenshotsDir is not null)
+        {
+            _ = ScreenshotTour.RunAsync(_window, _services, screenshotsDir);
+            return;
+        }
+
+        if (UrlFromArguments(commandLine) is { } url)
             _window.OpenFromOutside(url);
 
         // A second launch (e.g. a link from another app) is redirected here.

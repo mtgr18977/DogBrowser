@@ -67,6 +67,9 @@ public sealed class PageView : IDisposable
         core.Settings.IsZoomControlEnabled = true;
         core.Settings.IsGeneralAutofillEnabled = true;
         core.Settings.IsPasswordAutosaveEnabled = true;
+        ApplyColorScheme();
+        if (_services.DemoFolder is { } demo)
+            core.SetVirtualHostNameToFolderMapping(ScreenshotDemoHost, demo, CoreWebView2HostResourceAccessKind.Allow);
 
         await RefreshPageScriptAsync();
 
@@ -99,6 +102,22 @@ public sealed class PageView : IDisposable
         if (_scriptId is not null)
             core.RemoveScriptToExecuteOnDocumentCreated(_scriptId);
         _scriptId = await core.AddScriptToExecuteOnDocumentCreatedAsync(PageScript.Build(_services.Sites, _services.Adblock.Enabled));
+    }
+
+    public const string ScreenshotDemoHost = "demo.dogbrowser";
+
+    /// <summary>
+    /// Tells sites which theme to use (prefers-color-scheme): the browser's own, or the
+    /// system's when the user turned that off. One setting for the whole profile.
+    /// </summary>
+    public void ApplyColorScheme()
+    {
+        if (Core is not { } core)
+            return;
+        var theme = _services.Theme;
+        core.Profile.PreferredColorScheme = !theme.Settings.PagesFollowTheme ? CoreWebView2PreferredColorScheme.Auto
+            : theme.IsDark ? CoreWebView2PreferredColorScheme.Dark
+            : CoreWebView2PreferredColorScheme.Light;
     }
 
     public void Navigate(string url) => Core?.Navigate(url);

@@ -92,3 +92,20 @@ jobs:
           name: DogBrowser-${{ matrix.rid }}
           path: publish/${{ matrix.rid }}
           if-no-files-found: error
+      - name: Screenshots of the real app (x64 only)
+        if: matrix.platform == 'x64'
+        shell: pwsh
+        run: |
+          try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop } catch { Write-Host "Could not change resolution: $_" }
+          $out = Join-Path $env:RUNNER_TEMP 'screenshots'
+          $p = Start-Process -FilePath publish/${{ matrix.rid }}/DogBrowser.exe -ArgumentList '--screenshots', "`"$out`"" -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill($true); Write-Host '::warning::Screenshot tour timed out' }
+          Get-ChildItem $out -ErrorAction SilentlyContinue | Format-Table Name, Length
+          if (Test-Path "$out/erro.txt") { Get-Content "$out/erro.txt"; Write-Host '::warning::Screenshot tour reported an error' }
+      - name: Upload screenshots
+        if: matrix.platform == 'x64'
+        uses: actions/upload-artifact@v4
+        with:
+          name: DogBrowser-screenshots
+          path: ${{ runner.temp }}/screenshots
+          if-no-files-found: warn
