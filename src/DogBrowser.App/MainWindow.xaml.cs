@@ -83,6 +83,12 @@ public sealed partial class MainWindow : Window, IPageHost
         AdblockToggle.IsChecked = _s.Adblock.Enabled;
         RegisterShortcuts();
         Tree.KeyDown += Tree_KeyDown;
+        // On start-up the rows do not exist yet when the current page is chosen: select it again once they do.
+        Tree.Loaded += (_, _) => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        {
+            if (_currentId is { } id)
+                RevealInTree(id);
+        });
         Closed += (_, _) => SaveWindowState();
 
         if (state.CurrentNodeId is { } current && _s.Trails.Get(current) is { IsOpen: true, Kind: NodeKind.Page })
