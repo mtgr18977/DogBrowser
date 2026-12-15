@@ -28,5 +28,7 @@
   <ItemGroup>
     <Content Include="Assets\DogBrowser.ico" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="Browser\page-script.js" LogicalName="DogBrowser.page-script.js" />
+    <!-- Screenshot mode only: re-parsed with XamlReader to pinpoint a XAML error (line and column). -->
+    <EmbeddedResource Include="MainWindow.xaml" LogicalName="DogBrowser.MainWindow.xaml" />
   </ItemGroup>
 </Project>

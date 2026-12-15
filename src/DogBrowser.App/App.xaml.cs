@@ -43,7 +43,7 @@ public partial class App : Application
         catch (Exception e) when (screenshotsDir is not null)
         {
             Directory.CreateDirectory(screenshotsDir);
-            File.WriteAllText(Path.Combine(screenshotsDir, "erro.txt"), e.ToString());
+            File.WriteAllText(Path.Combine(screenshotsDir, "erro.txt"), e + "\n\n" + ScreenshotTour.DiagnoseMainWindowXaml());
             Exit();
         }
     }

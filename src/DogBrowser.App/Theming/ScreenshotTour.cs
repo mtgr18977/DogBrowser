@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using DogBrowser.App.Browser;
 using DogBrowser.Core.Appearance;
 using DogBrowser.Core.Persistence;
@@ -83,6 +84,36 @@ internal static class ScreenshotTour
         finally
         {
             Application.Current.Exit();
+        }
+    }
+
+    /// <summary>
+    /// When MainWindow.xaml fails to load, WinUI only says "XAML parsing failed". Parsing the
+    /// window's content again with XamlReader (without code-behind hooks) gives line and column.
+    /// </summary>
+    public static string DiagnoseMainWindowXaml()
+    {
+        try
+        {
+            using var stream = typeof(ScreenshotTour).Assembly.GetManifestResourceStream("DogBrowser.MainWindow.xaml");
+            if (stream is null)
+                return "MainWindow.xaml not embedded.";
+            var xaml = new StreamReader(stream).ReadToEnd();
+            var start = xaml.IndexOf("<Grid x:Name=\"RootGrid\"", StringComparison.Ordinal);
+            var end = xaml.LastIndexOf("</Window>", StringComparison.Ordinal);
+            var body = xaml[start..end];
+            // Drop what needs the compiled class: event handlers, x:Bind and typed templates.
+            body = Regex.Replace(body, """\s[A-Za-z.]+="[A-Za-z]+_[A-Za-z]+"(?=[\s/>])""", "");
+            body = Regex.Replace(body, """\s[A-Za-z.:]+="\{x:Bind[^"]*\}"(?=[\s/>])""", "");
+            body = Regex.Replace(body, """\sx:DataType="[^"]*"(?=[\s/>])""", "");
+            body = body.Replace("<Grid x:Name=\"RootGrid\"",
+                "<Grid x:Name=\"RootGrid\" xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\"");
+            Microsoft.UI.Xaml.Markup.XamlReader.Load(body);
+            return "XamlReader parsed the window's content without error (the problem is in the Window element or code-behind hooks).";
+        }
+        catch (Exception e)
+        {
+            return "XamlReader: " + e.Message;
         }
     }
 
