@@ -108,8 +108,35 @@ internal static class ScreenshotTour
             body = Regex.Replace(body, """\sx:DataType="[^"]*"(?=[\s/>])""", "");
             body = body.Replace("<Grid x:Name=\"RootGrid\"",
                 "<Grid x:Name=\"RootGrid\" xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\"");
-            Microsoft.UI.Xaml.Markup.XamlReader.Load(body);
-            return "XamlReader parsed the window's content without error (the problem is in the Window element or code-behind hooks).";
+            try
+            {
+                Microsoft.UI.Xaml.Markup.XamlReader.Load(body);
+                return "XamlReader parsed the window's content without error (the problem is in the Window element or code-behind hooks).";
+            }
+            catch (Exception whole)
+            {
+                // Narrow it down: the innermost elements that fail on their own.
+                var doc = System.Xml.Linq.XDocument.Parse(body);
+                var failing = new List<string>();
+                foreach (var el in doc.Root!.DescendantsAndSelf().Reverse())
+                {
+                    if (el.Name.LocalName.Contains('.'))
+                        continue;
+                    if (failing.Count >= 6)
+                        break;
+                    // A detached copy carries the namespace declarations it needs.
+                    var text = new System.Xml.Linq.XElement(el).ToString();
+                    var open = text[..text.IndexOf('>')];
+                    try { Microsoft.UI.Xaml.Markup.XamlReader.Load(text); }
+                    catch (Exception e)
+                    {
+                        // Report it only if no descendant already explains it.
+                        if (!failing.Any(f => text.Contains(f.Split('\n')[0].Trim(), StringComparison.Ordinal)))
+                            failing.Add(open.Trim() + "\n    → " + e.Message);
+                    }
+                }
+                return "XamlReader on the whole content: " + whole.Message + "\nInnermost failing elements:\n" + string.Join("\n", failing);
+            }
         }
         catch (Exception e)
         {

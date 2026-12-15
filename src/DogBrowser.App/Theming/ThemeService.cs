@@ -70,6 +70,18 @@ public sealed class ThemeService
         Refresh();
     }
 
+    /// <summary>
+    /// Re-reads the appearance.* settings, e.g. after sync brought them from another computer.
+    /// </summary>
+    public void ReloadFromStore()
+    {
+        var loaded = AppearanceSettings.Load(_db.GetSetting);
+        if (loaded == Settings)
+            return;
+        Settings = loaded;
+        Refresh();
+    }
+
     /// <summary>Re-reads the system theme and recolors.</summary>
     public void Refresh()
     {
