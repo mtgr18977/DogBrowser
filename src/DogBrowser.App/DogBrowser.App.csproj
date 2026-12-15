@@ -11,6 +11,8 @@
     <UseWinUI>true</UseWinUI>
     <!-- Unpackaged, self-contained: runs from a folder without installing the Windows App SDK runtime. -->
     <WindowsPackageType>None</WindowsPackageType>
+    <!-- Unpackaged apps still need resources.pri (compiled XAML) next to the exe. -->
+    <EnableMsixTooling>true</EnableMsixTooling>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <SelfContained>true</SelfContained>
     <ApplicationIcon>Assets\DogBrowser.ico</ApplicationIcon>
