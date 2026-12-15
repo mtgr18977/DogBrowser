@@ -30,7 +30,20 @@ public partial class App : Application
     {
         var commandLine = System.Environment.GetCommandLineArgs().Skip(1).ToArray();
         var screenshotsDir = ScreenshotTour.OutputDir(commandLine);
+        try
+        {
+            Launch(commandLine, screenshotsDir);
+        }
+        catch (Exception e) when (screenshotsDir is not null)
+        {
+            Directory.CreateDirectory(screenshotsDir);
+            File.WriteAllText(Path.Combine(screenshotsDir, "erro.txt"), e.ToString());
+            Exit();
+        }
+    }
 
+    private void Launch(string[] commandLine, string? screenshotsDir)
+    {
         if (screenshotsDir is not null)
         {
             // A throwaway profile with a demo tree, so the pictures never show anyone's pages.
