@@ -58,5 +58,6 @@ Os dados ficam em `%LOCALAPPDATA%\DogBrowser\Default` (árvore em `dog.db`, perf
 - [adblock-rust](https://github.com/brave/adblock-rust), Brave Software, MPL-2.0
 - [EasyList e EasyPrivacy](https://easylist.to/pages/licence.html), The EasyList authors, GPLv3 ou CC BY-SA 3.0
 - [uBlock Origin filters](https://github.com/uBlockOrigin/uAssets), GPLv3
+- [Scriptlets do uBlock Origin](https://github.com/gorhill/uBlock), GPLv3: convertidos no build por `tools/build-scriptlets.mjs` e distribuídos como `scriptlets.json` ao lado do executável. São eles que tiram os anúncios de vídeo do YouTube.
 
 As listas são baixadas pelo app, não embutidas no código.

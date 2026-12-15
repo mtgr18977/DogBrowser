@@ -122,9 +122,12 @@ public class AdblockEngineTests
         var sw = Stopwatch.StartNew();
         using var e = AdblockEngine.FromRules(Read("easylist.txt", "easyprivacy.txt"), Read("filters.txt", "quick-fixes.txt"));
         var compile = sw.Elapsed;
-        var resources = Path.Combine(dir!, "resources.json");
-        if (File.Exists(resources))
-            Assert.True(e.UseResources(File.ReadAllText(resources)));
+        // Same merge the service does: Brave's resources plus uBlock Origin's scriptlets, if built.
+        var parts = new[] { "resources.json", "scriptlets.json" }.Select(f => Path.Combine(dir!, f)).Where(File.Exists)
+            .Select(f => File.ReadAllText(f).Trim()[1..^1]).ToList();
+        var hasScriptlets = File.Exists(Path.Combine(dir!, "scriptlets.json"));
+        if (parts.Count > 0)
+            Assert.True(e.UseResources("[" + string.Join(',', parts) + "]"));
 
         var requests = new (string Url, string Type)[]
         {
@@ -156,6 +159,8 @@ public class AdblockEngineTests
             File.WriteAllText(outFile, summary);
         Assert.True(perRequest < TimeSpan.FromMilliseconds(1), $"per request {perRequest.TotalMicroseconds} µs");
         Assert.NotEmpty(yt.HideSelectors);
+        if (hasScriptlets)
+            Assert.Contains("try {", yt.InjectedScript); // uBlock's YouTube scriptlets resolve
     }
 
     private sealed class FakeHandler(Func<HttpRequestMessage, string?> respond) : HttpMessageHandler
