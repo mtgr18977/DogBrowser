@@ -126,6 +126,10 @@ jobs:
           name: DogBrowser-${{ matrix.rid }}
           path: publish/${{ matrix.rid }}
           if-no-files-found: error
+      - name: List XAML resources shipped (x64 only)
+        if: ${{ !cancelled() && matrix.platform == 'x64' }}
+        shell: pwsh
+        run: Get-ChildItem publish/${{ matrix.rid }} -Recurse -Include *.pri, *.xbf | Format-Table FullName, Length
       - name: Screenshots of the real app (x64 only)
         if: ${{ !cancelled() && matrix.platform == 'x64' }}
         shell: pwsh

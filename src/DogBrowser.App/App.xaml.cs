@@ -62,6 +62,7 @@ public partial class App : Application
             Directory.CreateDirectory(screenshotsDir);
             var report = Path.Combine(screenshotsDir, "erro.txt");
             File.WriteAllText(report, e + "\n\n");
+            File.AppendAllText(report, $"App.xaml loaded: DogIconButton={Resources.ContainsKey("DogIconButton")}, merged dictionaries={Resources.MergedDictionaries.Count}\n\n");
             File.AppendAllText(report, ScreenshotTour.DiagnoseMainWindowXaml());
             Exit();
         }
