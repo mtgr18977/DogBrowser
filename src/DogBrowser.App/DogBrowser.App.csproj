@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <RootNamespace>DogBrowser.App</RootNamespace>
+    <AssemblyName>DogBrowser</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Platforms>x64;ARM64</Platforms>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <UseWinUI>true</UseWinUI>
+    <!-- Unpackaged, self-contained: runs from a folder without installing the Windows App SDK runtime. -->
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <ApplicationIcon>Assets\DogBrowser.ico</ApplicationIcon>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DogBrowser.Core\DogBrowser.Core.csproj" />
+    <ProjectReference Include="..\DogBrowser.Adblock\DogBrowser.Adblock.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="Assets\DogBrowser.ico" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="Browser\page-script.js" LogicalName="DogBrowser.page-script.js" />
+    <!-- Built by tools/build-scriptlets.mjs in CI; optional for local builds. -->
+    <Content Include="..\..\build\scriptlets.json" Link="scriptlets.json" Condition="Exists('..\..\build\scriptlets.json')" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,9 @@
+bin/
+obj/
+publish/
+lists/
+*.user
+.vs/
+native/dogblock/target/
+TestResults/
+build/

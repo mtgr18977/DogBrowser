@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DogBrowser.Adblock/DogBrowser.Adblock.csproj" />
+    <Project Path="src/DogBrowser.App/DogBrowser.App.csproj">
+      <Platform Project="x64" />
+    </Project>
+    <Project Path="src/DogBrowser.Core/DogBrowser.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DogBrowser.Adblock.Tests/DogBrowser.Adblock.Tests.csproj" />
+    <Project Path="tests/DogBrowser.Core.Tests/DogBrowser.Core.Tests.csproj" />
+  </Folder>
+</Solution>
