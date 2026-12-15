@@ -24,6 +24,12 @@ public sealed class FolderSync
     /// <summary>Settings that follow the user between computers. Device-specific ones (folder, device id) do not.</summary>
     public static readonly IReadOnlySet<string> SyncedSettingKeys = new HashSet<string> { "adblock.enabled", "search.template" };
 
+    /// <summary>Settings under these prefixes also sync (theme, accent color...).</summary>
+    public static readonly IReadOnlyList<string> SyncedSettingPrefixes = ["appearance."];
+
+    public static bool IsSyncedSetting(string key) =>
+        SyncedSettingKeys.Contains(key) || SyncedSettingPrefixes.Any(p => key.StartsWith(p, StringComparison.Ordinal));
+
     public const string FilePrefix = "dog-";
     public const string FileExtension = ".json";
 
@@ -106,7 +112,7 @@ public sealed class FolderSync
             Nodes = _trails.ExportForSync(),
             Tombstones = _trails.Tombstones,
             SiteRules = _sites.UserRules.Select(SyncSiteRule.From).ToList(),
-            Settings = _db.LoadSettings().Where(s => SyncedSettingKeys.Contains(s.Key)).ToList(),
+            Settings = _db.LoadSettings().Where(s => IsSyncedSetting(s.Key)).ToList(),
         };
         var temp = Path.Combine(Folder, $".{FilePrefix}{DeviceId}.tmp");
         File.WriteAllText(temp, doc.ToJson());
@@ -120,7 +126,7 @@ public sealed class FolderSync
         var count = 0;
         foreach (var r in remote)
         {
-            if (!SyncedSettingKeys.Contains(r.Key))
+            if (!IsSyncedSetting(r.Key))
                 continue;
             if (local.TryGetValue(r.Key, out var l) && l.UpdatedAt >= r.UpdatedAt)
                 continue;

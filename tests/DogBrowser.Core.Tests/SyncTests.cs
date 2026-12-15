@@ -162,6 +162,7 @@ public class SyncTests : IDisposable
         a.Sites.Set(new SiteRule("news.example.com", LinksInPlace: true, AdblockPaused: true));
         a.Db.SetSetting("search.template", "https://example.com/?q={0}", _clock.GetUtcNow());
         a.Db.SetSetting("sync.folder", @"G:\Meu Drive\DogBrowser", _clock.GetUtcNow());
+        a.Db.SetSetting("appearance.accent", "oceano", _clock.GetUtcNow());
         a.Sync.Push();
 
         var changedSettings = new List<string>();
@@ -173,7 +174,8 @@ public class SyncTests : IDisposable
         Assert.True(new SiteRuleSet(b.Db.LoadSiteRules()).For("news.example.com").LinksInPlace); // persisted
         Assert.Equal("https://example.com/?q={0}", b.Db.GetSetting("search.template"));
         Assert.Null(b.Db.GetSetting("sync.folder"));
-        Assert.Equal(["search.template"], changedSettings);
+        Assert.Equal("oceano", b.Db.GetSetting("appearance.accent"));
+        Assert.Equal(["appearance.accent", "search.template"], changedSettings.Order());
     }
 
     [Fact]
