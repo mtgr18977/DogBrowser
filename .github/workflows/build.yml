@@ -125,6 +125,8 @@ jobs:
           Write-Host "Exit code: $($p.ExitCode)"
           $crash = Join-Path $env:TEMP 'DogBrowser-crash.txt'
           if (Test-Path $crash) { Get-Content $crash }
+          $bisect = Join-Path $env:TEMP 'DogBrowser-xaml-bisect.txt'
+          if (Test-Path $bisect) { Write-Host 'XAML bisect progress (last lines):'; Get-Content $bisect | Select-Object -Last 5 }
           $xaml = Join-Path $env:TEMP 'DogBrowser-xaml.txt'
           if (Test-Path $xaml) { Write-Host 'XAML resource failures:'; Get-Content $xaml }
           Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 2; StartTime = (Get-Date).AddMinutes(-5) } -MaxEvents 5 -ErrorAction SilentlyContinue | Format-List TimeCreated, ProviderName, Message

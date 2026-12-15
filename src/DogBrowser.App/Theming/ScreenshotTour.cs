@@ -115,27 +115,28 @@ internal static class ScreenshotTour
             }
             catch (Exception whole)
             {
-                // Narrow it down: the innermost elements that fail on their own.
+                // Narrow it down: take out one element at a time; the ones whose removal lets
+                // the rest parse are the culprits. Progress goes to a file in case of a crash.
+                var log = Path.Combine(Path.GetTempPath(), "DogBrowser-xaml-bisect.txt");
                 var doc = System.Xml.Linq.XDocument.Parse(body);
-                var failing = new List<string>();
-                foreach (var el in doc.Root!.DescendantsAndSelf().Reverse())
+                var elements = doc.Root!.Descendants().Where(e => !e.Name.LocalName.Contains('.')).ToList();
+                var culprits = new List<string>();
+                for (var i = 0; i < elements.Count; i++)
                 {
-                    if (el.Name.LocalName.Contains('.'))
-                        continue;
-                    if (failing.Count >= 6)
-                        break;
-                    // A detached copy carries the namespace declarations it needs.
-                    var text = new System.Xml.Linq.XElement(el).ToString();
-                    var open = text[..text.IndexOf('>')];
-                    try { Microsoft.UI.Xaml.Markup.XamlReader.Load(text); }
-                    catch (Exception e)
+                    var trial = new System.Xml.Linq.XDocument(doc);
+                    var target = trial.Root!.Descendants().Where(e => !e.Name.LocalName.Contains('.')).ElementAt(i);
+                    var text = target.ToString();
+                    var open = text[..text.IndexOf('>')].Trim();
+                    File.AppendAllText(log, $"{i}: {open}\n");
+                    target.Remove();
+                    try
                     {
-                        // Report it only if no descendant already explains it.
-                        if (!failing.Any(f => text.Contains(f.Split('\n')[0].Trim(), StringComparison.Ordinal)))
-                            failing.Add(open.Trim() + "\n    → " + e.Message);
+                        Microsoft.UI.Xaml.Markup.XamlReader.Load(trial.ToString());
+                        culprits.Add(open);
                     }
+                    catch (Exception) { }
                 }
-                return "XamlReader on the whole content: " + whole.Message + "\nInnermost failing elements:\n" + string.Join("\n", failing);
+                return "XamlReader on the whole content: " + whole.Message + "\nRemoving any of these lets the rest load:\n" + string.Join("\n", culprits);
             }
         }
         catch (Exception e)
