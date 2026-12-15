@@ -27,8 +27,12 @@ public sealed class BrowserServices : IDisposable
         SearchTemplate = Db.GetSetting("search.template") ?? CommandParser.DefaultSearchTemplate;
         Theme = new ThemeService(Db);
 
-        // Closed pages are kept for undo for 30 days.
+        // Closed pages are kept for undo for 30 days; deletions are remembered for sync for 90.
         Trails.PurgeClosedBefore(DateTimeOffset.UtcNow.AddDays(-30));
+        Db.PurgeTombstonesBefore(DateTimeOffset.UtcNow.AddDays(-90));
+
+        DeviceId = Db.GetSetting("sync.deviceId") ?? Guid.NewGuid().ToString("N")[..12];
+        Db.SetSetting("sync.deviceId", DeviceId);
     }
 
     public string ProfileDir { get; }
@@ -37,12 +41,22 @@ public sealed class BrowserServices : IDisposable
     public SiteRuleSet Sites { get; }
     public NavigationRouter Router { get; }
     public AdblockService Adblock { get; }
-    public string SearchTemplate { get; }
+    public string SearchTemplate { get; set; }
     public ThemeService Theme { get; }
 
     /// <summary>Screenshot mode only: a folder served as https://demo.dogbrowser/.</summary>
     public string? DemoFolder { get; init; }
     public CoreWebView2Environment? Environment { get; private set; }
+
+    /// <summary>Identifies this computer in the sync folder. Never synced.</summary>
+    public string DeviceId { get; }
+
+    /// <summary>The synced folder (e.g. G:\Meu Drive\DogBrowser), or null when sync is off. Never synced.</summary>
+    public string? SyncFolder
+    {
+        get => Db.GetSetting("sync.folder") is { Length: > 0 } f ? f : null;
+        set => Db.SetSetting("sync.folder", value ?? "");
+    }
 
     public static string DefaultProfileDir =>
         Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData), "DogBrowser", "Default");

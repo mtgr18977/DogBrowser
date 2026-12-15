@@ -136,14 +136,22 @@ public partial class App : Application
             _ = _services.Adblock.StartAsync();
             _window.OpenFromOutside("https://example.com/");
 
+            // Poll every 2 s and pass as soon as the page is up; a cold runner can take a while
+            // to start WebView2, so only give up after 60 s.
             // Kept in a field: a timer only referenced by a local can be collected before it fires.
+            var started = DateTime.UtcNow;
             var timer = _smokeTimer = _window.DispatcherQueue.CreateTimer();
-            timer.Interval = TimeSpan.FromSeconds(15);
-            timer.IsRepeating = false;
+            timer.Interval = TimeSpan.FromSeconds(2);
+            timer.IsRepeating = true;
             timer.Tick += (_, _) =>
             {
                 var (ok, detail) = _window.SmokeCheck();
-                FinishSmokeTest((ok ? "ok " : "fail ") + detail);
+                var waited = DateTime.UtcNow - started;
+                if (ok || waited > TimeSpan.FromSeconds(60))
+                {
+                    timer.Stop();
+                    FinishSmokeTest((ok ? "ok " : "fail ") + detail + $" after={waited.TotalSeconds:F0}s");
+                }
             };
             timer.Start();
         }

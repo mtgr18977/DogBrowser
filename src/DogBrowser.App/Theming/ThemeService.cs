@@ -66,7 +66,7 @@ public sealed class ThemeService
         if (settings == Settings)
             return;
         Settings = settings;
-        settings.Save(_db.SetSetting);
+        settings.Save((key, value) => _db.SetSetting(key, value));
         Refresh();
     }
 
