@@ -18,6 +18,12 @@ public enum NodeKind
 public sealed class TrailNode
 {
     public long Id { get; internal set; }
+
+    /// <summary>Stable identity across computers (local <see cref="Id"/>s differ per device).</summary>
+    public string Uid { get; internal set; } = "";
+
+    /// <summary>When a synced field last changed (title, URL, place in the tree, closed state...).</summary>
+    public DateTimeOffset UpdatedAt { get; internal set; }
     public long? ParentId { get; internal set; }
 
     /// <summary>Order among siblings. Fractional so a move only rewrites one row.</summary>

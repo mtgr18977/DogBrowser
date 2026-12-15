@@ -16,4 +16,8 @@ public sealed record SiteRule(
     string Domain,
     bool LinksInPlace = false,
     bool AdblockPaused = false,
-    PopupPolicy PopupPolicy = PopupPolicy.Auto);
+    PopupPolicy PopupPolicy = PopupPolicy.Auto)
+{
+    /// <summary>When the user last changed this rule (default for built-in rules). Used by sync.</summary>
+    public DateTimeOffset UpdatedAt { get; init; }
+}

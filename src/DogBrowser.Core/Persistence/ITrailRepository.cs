@@ -8,6 +8,8 @@ public interface ITrailRepository
     IReadOnlyList<TrailNode> LoadAll();
     void Upsert(IEnumerable<TrailNode> nodes);
     void Delete(IEnumerable<long> ids);
+    IReadOnlyList<Tombstone> LoadTombstones();
+    void AddTombstones(IEnumerable<Tombstone> tombstones);
 }
 
 /// <summary>A repository that keeps nothing. For tests and private windows.</summary>
@@ -32,5 +34,15 @@ public sealed class InMemoryTrailRepository : ITrailRepository
     {
         foreach (var id in ids)
             _rows.Remove(id);
+    }
+
+    private readonly Dictionary<string, Tombstone> _tombstones = new();
+
+    public IReadOnlyList<Tombstone> LoadTombstones() => _tombstones.Values.ToList();
+
+    public void AddTombstones(IEnumerable<Tombstone> tombstones)
+    {
+        foreach (var t in tombstones)
+            _tombstones[t.Uid] = t;
     }
 }
