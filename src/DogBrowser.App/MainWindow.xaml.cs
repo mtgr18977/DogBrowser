@@ -156,6 +156,7 @@ public sealed partial class MainWindow : Window, IPageHost
             return;
         }
 
+        MarkCurrentRow(id);
         _currentId = id;
         RevealInTree(id);
 
@@ -195,8 +196,17 @@ public sealed partial class MainWindow : Window, IPageHost
         page.Dispose();
     }
 
+    private void MarkCurrentRow(long? id)
+    {
+        if (_currentId is { } old && _vms.TryGetValue(old, out var oldVm))
+            oldVm.IsCurrent = false;
+        if (id is { } now && _vms.TryGetValue(now, out var newVm))
+            newVm.IsCurrent = true;
+    }
+
     private void ShowEmpty()
     {
+        MarkCurrentRow(null);
         _currentId = null;
         foreach (var p in _pages.Values)
             p.View.Visibility = Visibility.Collapsed;
@@ -234,6 +244,7 @@ public sealed partial class MainWindow : Window, IPageHost
         var expanded = _initiallyExpanded.Contains(node.Id) || (node.Kind == NodeKind.Trailhead && _initiallyExpanded.Count == 0);
         var vm = new TrailNodeViewModel(node, expanded);
         vm.ExpandedChanged += (_, _) => SaveWindowStateSoon();
+        vm.IsCurrent = node.Id == _currentId;
         _vms[node.Id] = vm;
         foreach (var child in _s.Trails.GetChildren(node.Id))
             vm.Children.Add(CreateVm(child));

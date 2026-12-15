@@ -82,6 +82,7 @@
                             IsExpanded="{x:Bind IsExpanded, Mode=TwoWay}"
                             ContextRequested="TreeItem_ContextRequested"
                             MinHeight="30"
+                            Background="{x:Bind RowBackground, Mode=OneWay}"
                             CornerRadius="7"
                             ToolTipService.ToolTip="{x:Bind Title, Mode=OneWay}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
