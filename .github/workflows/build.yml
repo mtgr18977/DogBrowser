@@ -121,6 +121,34 @@ jobs:
           Write-Host $result
           "### Smoke test`n``````n$result`n``````" >> $env:GITHUB_STEP_SUMMARY
           if (-not $result.StartsWith("ok")) { throw "Smoke test failed" }
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc /Q "/DAppVersion=0.1.${{ github.run_number }}" "/DArch=${{ matrix.platform == 'x64' && 'x64' || 'arm64' }}" "/DSourceDir=..\publish\${{ matrix.rid }}" installer\DogBrowser.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
+          Get-ChildItem dist | Format-Table Name, Length
+      - name: Installer test (silent install, files in place, uninstall)
+        if: matrix.platform == 'x64'
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem dist/DogBrowser-Setup-*.exe).FullName
+          $p = Start-Process $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER" -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "Setup exited with $($p.ExitCode)" }
+          $app = Join-Path $env:LOCALAPPDATA "Programs\Dog Browser"
+          foreach ($f in "DogBrowser.exe", "dogblock.dll", "scriptlets.json") {
+            if (-not (Test-Path (Join-Path $app $f))) { throw "$f missing after install" }
+          }
+          $p = Start-Process (Join-Path $app "unins000.exe") -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -PassThru -Wait
+          Start-Sleep -Seconds 3
+          if (Test-Path (Join-Path $app "DogBrowser.exe")) { throw "Uninstall left DogBrowser.exe behind" }
+          Write-Host "Installer OK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DogBrowser-Setup-${{ matrix.rid }}
+          path: dist/DogBrowser-Setup-*.exe
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: DogBrowser-${{ matrix.rid }}
@@ -161,3 +189,41 @@ jobs:
           name: DogBrowser-screenshots
           path: ${{ runner.temp }}/screenshots
           if-no-files-found: warn
+
+  release:
+    name: GitHub Release
+    # Every PR merged into main lands as a push to main: publish what CI built.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [core, app]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: DogBrowser-win-*
+          path: artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: DogBrowser-Setup-*
+          path: dist
+          merge-multiple: true
+      - name: Zip each build
+        run: |
+          mkdir -p dist
+          for dir in artifacts/DogBrowser-win-*; do
+            name=$(basename "$dir")
+            (cd "$dir" && zip -qr "$GITHUB_WORKSPACE/dist/$name.zip" .)
+          done
+          ls -l dist
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v0.1.${{ github.run_number }}"
+          gh release create "$tag" dist/*.exe dist/*.zip \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --title "Dog Browser $tag" \
+            --generate-notes \
+            --latest

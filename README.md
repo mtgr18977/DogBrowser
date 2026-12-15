@@ -4,6 +4,10 @@ Um browser nativo para Windows sem abas: toda a navegação vive numa árvore de
 
 > Status: MVP em construção. Veja o [plano de implementação](https://claude.ai/artifact/VaDYybm8vsGpyNQ3Q4XKjB).
 
+## Baixar
+
+Cada PR mesclado na `main` gera um [Release](https://github.com/mtgr18977/DogBrowser/releases) com o instalador (`DogBrowser-Setup-…-x64.exe` ou `-arm64.exe`) e zips portáteis, tudo compilado no Actions. O instalador não pede administrador: instala em `%LOCALAPPDATA%\Programs\Dog Browser`, cria o atalho no Menu Iniciar e aparece em Aplicativos instalados para desinstalar. Seus dados ficam em `%LOCALAPPDATA%\DogBrowser` e sobrevivem a atualizações.
+
 ## Como usar
 
 | Ação | Como |
