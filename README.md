@@ -57,8 +57,22 @@ O CI (GitHub Actions) compila para x64 e ARM64 e publica o app pronto como artef
 
 Os dados ficam em `%LOCALAPPDATA%\DogBrowser\Default` (árvore em `dog.db`, perfil do WebView2, listas de bloqueio).
 
+## Licença
+
+O código do Dog Browser é distribuído sob a [licença MIT](LICENSE).
+
+## Política de assinatura de código
+
+Assinatura de código gratuita fornecida por [SignPath.io](https://about.signpath.io), certificado da [SignPath Foundation](https://signpath.org).
+
+- Autores e revisores: [mtgr18977](https://github.com/mtgr18977) (dono do repositório). Contribuições de outras pessoas entram só por pull request revisado e mesclado por ele.
+- Aprovação da assinatura: [mtgr18977](https://github.com/mtgr18977). Só são assinados os instaladores compilados pelo GitHub Actions a partir da `main`.
+
+**Privacidade:** o Dog Browser não envia dados a nenhum servidor do projeto e não tem telemetria. Fora os sites que você abre, ele só se conecta para baixar as listas de bloqueio de anúncios (listadas abaixo), uma vez por dia, dos sites de quem as publica ou de cópias delas no GitHub. A sincronização entre computadores, se você ligar, só escreve arquivos numa pasta do seu computador (por exemplo a do Google Drive).
+
 ## Licenças de terceiros
 
+- [Inno Setup](https://jrsoftware.org/isinfo.php), usado para gerar o instalador
 - [adblock-rust](https://github.com/brave/adblock-rust), Brave Software, MPL-2.0
 - [EasyList e EasyPrivacy](https://easylist.to/pages/licence.html), The EasyList authors, GPLv3 ou CC BY-SA 3.0
 - [uBlock Origin filters](https://github.com/uBlockOrigin/uAssets), GPLv3
