@@ -1,0 +1,9 @@
+Privacidade do Dog Browser
+
+O Dog Browser não tem telemetria e não envia seus dados a nenhum servidor do projeto.
+
+Fora os sites que você abre, ele só se conecta à internet para baixar as listas de bloqueio de anúncios (EasyList, EasyPrivacy e as listas do uBlock Origin), uma vez por dia, dos sites de quem as publica ou de cópias delas no GitHub. Você pode desligar o bloqueador no menu do app.
+
+A sincronização entre computadores fica desligada até você ligá-la. Quando ligada, ela só grava arquivos numa pasta do seu computador que você escolhe (por exemplo a do Google Drive).
+
+Seus dados (farejadas, configurações e cookies dos sites) ficam em %LOCALAPPDATA%\DogBrowser e não são apagados ao desinstalar.

@@ -43,6 +43,11 @@ UninstallDisplayName=Dog Browser
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
+InfoBeforeFile=privacidade.txt
+LicenseFile=..\LICENSE
+VersionInfoVersion={#AppVersion}
+VersionInfoProductName=Dog Browser
+VersionInfoDescription=Instalador do Dog Browser
 CloseApplications=yes
 RestartApplications=no
 

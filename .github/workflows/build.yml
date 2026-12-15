@@ -102,7 +102,7 @@ jobs:
           dotnet test --project tests/DogBrowser.Core.Tests
           dotnet test --project tests/DogBrowser.Adblock.Tests
       - name: Publish app
-        run: dotnet publish src/DogBrowser.App/DogBrowser.App.csproj -c Release -r ${{ matrix.rid }} -p:Platform=${{ matrix.platform }} -o publish/${{ matrix.rid }}
+        run: dotnet publish src/DogBrowser.App/DogBrowser.App.csproj -c Release -r ${{ matrix.rid }} -p:Platform=${{ matrix.platform }} -p:Version=0.1.${{ github.run_number }} -o publish/${{ matrix.rid }}
       - name: Check the native library shipped
         shell: pwsh
         run: |

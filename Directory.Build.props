@@ -6,5 +6,7 @@
     <Authors>Dog Browser</Authors>
     <Product>Dog Browser</Product>
     <Version>0.1.0</Version>
+    <Description>Dog Browser: navegador com farejadas no lugar de abas</Description>
+    <Copyright>Copyright (c) 2026 mtgr18977 and Dog Browser contributors. MIT License.</Copyright>
   </PropertyGroup>
 </Project>
