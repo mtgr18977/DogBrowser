@@ -83,6 +83,15 @@ public sealed partial class MainWindow : Window, IPageHost
     private TrailNode? Current => _currentId is { } id ? _s.Trails.Get(id) : null;
     private PageView? CurrentPage => _currentId is { } id ? _pages.GetValueOrDefault(id) : null;
 
+    /// <summary>Used by the CI smoke test: is the window up, with the tree and a live web view?</summary>
+    internal (bool Ok, string Detail) SmokeCheck()
+    {
+        var page = CurrentPage;
+        var source = page?.Core?.Source;
+        var ok = Content is FrameworkElement { IsLoaded: true } && Roots.Count > 0 && source is not null && source.StartsWith("https://example.com", StringComparison.Ordinal);
+        return (ok, $"roots={Roots.Count} pages={_pages.Count} source={source ?? "none"} title=\"{Current?.Title}\" adblock={(_s.Adblock.Engine is null ? "loading" : "ready")} blocked={page?.BlockedCount ?? 0}");
+    }
+
     // ---------------------------------------------------------------- opening pages
 
     /// <summary>Opens a URL that came from another app (Dog as the default browser).</summary>
