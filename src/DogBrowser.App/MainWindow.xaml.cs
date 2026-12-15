@@ -3,6 +3,7 @@ using DogBrowser.App.Browser;
 using DogBrowser.App.Theming;
 using DogBrowser.App.ViewModels;
 using DogBrowser.Core.Appearance;
+using DogBrowser.Core.Import;
 using DogBrowser.Core.Navigation;
 using DogBrowser.Core.Persistence;
 using DogBrowser.Core.Sites;
@@ -56,6 +57,7 @@ public sealed partial class MainWindow : Window, IPageHost
         // Our own title strip: the window's content runs to the top edge.
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleBarArea);
+        RestoreSidebarWidth();
         BuildAccentSwatches();
         ApplyTheme();
         _s.Theme.Changed += (_, _) => ApplyTheme();
@@ -681,7 +683,7 @@ public sealed partial class MainWindow : Window, IPageHost
         else
         {
             SidebarColumn.MinWidth = 200;
-            SidebarColumn.Width = _sidebarWidth.Value > 0 ? _sidebarWidth : new GridLength(300);
+            SidebarColumn.Width = _sidebarWidth.Value > 0 ? _sidebarWidth : new GridLength(DefaultSidebarWidth);
         }
     }
 
@@ -883,6 +885,83 @@ public sealed partial class MainWindow : Window, IPageHost
             vm.IsExpanded = true;
     }
 
+    private async void ImportBookmarks_Click(object sender, RoutedEventArgs e)
+    {
+        var sources = BookmarkImport.FindSources();
+        var choices = new RadioButtons { Header = sources.Count > 0 ? "Navegadores encontrados neste computador" : null };
+        foreach (var source in sources)
+            choices.Items.Add(source.DisplayName);
+        if (sources.Count > 0)
+            choices.SelectedIndex = 0;
+        var panel = new StackPanel { Spacing = 12, MaxWidth = 420 };
+        panel.Children.Add(new TextBlock
+        {
+            TextWrapping = TextWrapping.Wrap,
+            Text = sources.Count > 0
+                ? "Os favoritos viram uma nova farejada, com as mesmas pastas. Nada é apagado no outro navegador."
+                : "Não achei Chrome, Edge, Brave ou Vivaldi neste computador. Escolha um arquivo de favoritos exportado (HTML).",
+        });
+        if (sources.Count > 0)
+            panel.Children.Add(choices);
+        var dialog = new ContentDialog
+        {
+            XamlRoot = Content.XamlRoot,
+            Title = "Importar favoritos",
+            Content = panel,
+            PrimaryButtonText = sources.Count > 0 ? "Importar" : "",
+            SecondaryButtonText = "Escolher arquivo…",
+            CloseButtonText = "Cancelar",
+            DefaultButton = sources.Count > 0 ? ContentDialogButton.Primary : ContentDialogButton.Secondary,
+        };
+
+        string? path = null;
+        string title = "Favoritos";
+        switch (await dialog.ShowAsync())
+        {
+            case ContentDialogResult.Primary when choices.SelectedIndex >= 0:
+                var chosen = sources[choices.SelectedIndex];
+                path = chosen.BookmarksPath;
+                title = sources.Count(s => s.Browser == chosen.Browser) > 1
+                    ? $"Favoritos do {chosen.DisplayName}"
+                    : $"Favoritos do {chosen.Browser}";
+                break;
+            case ContentDialogResult.Secondary:
+                var picker = new Windows.Storage.Pickers.FileOpenPicker();
+                WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
+                picker.FileTypeFilter.Add(".html");
+                picker.FileTypeFilter.Add(".htm");
+                picker.FileTypeFilter.Add("*");
+                if (await picker.PickSingleFileAsync() is { } file)
+                {
+                    path = file.Path;
+                    title = "Favoritos importados";
+                }
+                break;
+        }
+        if (path is null)
+            return;
+
+        string? error = null;
+        TrailNode? head = null;
+        try
+        {
+            head = BookmarkImport.Import(_s.Trails, BookmarkImport.ParseFile(path), title);
+            if (head is null)
+                error = "Não encontrei nenhum link nesse arquivo.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException)
+        {
+            error = $"Não consegui ler os favoritos: {ex.Message}";
+        }
+        if (head is not null && _vms.TryGetValue(head.Id, out var vm))
+        {
+            vm.IsExpanded = true;
+            Tree.SelectedItem = vm;
+        }
+        if (error is not null)
+            await new ContentDialog { XamlRoot = Content.XamlRoot, Title = "Importar favoritos", Content = error, CloseButtonText = "Fechar" }.ShowAsync();
+    }
+
     private async void About_Click(object sender, RoutedEventArgs e)
     {
         var text = string.Join("\n",
@@ -924,18 +1003,62 @@ public sealed partial class MainWindow : Window, IPageHost
         if (!_draggingSplitter)
             return;
         var x = e.GetCurrentPoint(RootGrid).Position.X;
-        SidebarColumn.Width = new GridLength(Math.Clamp(_splitterStartWidth + x - _splitterStartX, 200, 520));
+        SetSidebarWidth(_splitterStartWidth + x - _splitterStartX);
     }
 
     private void Splitter_PointerReleased(object sender, PointerRoutedEventArgs e)
     {
-        _draggingSplitter = false;
         Splitter.ReleasePointerCapture(e.Pointer);
+        EndSplitterDrag();
     }
 
-    private void Splitter_PointerEntered(object sender, PointerRoutedEventArgs e) => Splitter.Opacity = 1;
+    private void Splitter_PointerCaptureLost(object sender, PointerRoutedEventArgs e) => EndSplitterDrag();
 
-    private void Splitter_PointerExited(object sender, PointerRoutedEventArgs e) => Splitter.Opacity = 0;
+    private void EndSplitterDrag()
+    {
+        if (!_draggingSplitter)
+            return;
+        _draggingSplitter = false;
+        SplitterLine.Opacity = 0;
+        SaveSidebarWidth();
+    }
+
+    private void Splitter_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    {
+        SetSidebarWidth(DefaultSidebarWidth);
+        SaveSidebarWidth();
+    }
+
+    private void Splitter_PointerEntered(object sender, PointerRoutedEventArgs e) => SplitterLine.Opacity = 1;
+
+    private void Splitter_PointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_draggingSplitter)
+            SplitterLine.Opacity = 0;
+    }
+
+    private const double DefaultSidebarWidth = 280;
+    private const double MinSidebarWidth = 200;
+    private const double MaxSidebarWidth = 640;
+    private const string SidebarWidthSetting = "layout.sidebarWidth";
+
+    /// <summary>Sets the sidebar width and keeps the title strip's brand column aligned with it.</summary>
+    private void SetSidebarWidth(double width)
+    {
+        width = Math.Clamp(width, MinSidebarWidth, MaxSidebarWidth);
+        SidebarColumn.Width = new GridLength(width);
+        TitleBrandColumn.Width = new GridLength(width);
+    }
+
+    private void RestoreSidebarWidth()
+    {
+        var saved = _s.Db.GetSetting(SidebarWidthSetting);
+        SetSidebarWidth(double.TryParse(saved, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var w)
+            ? w : DefaultSidebarWidth);
+    }
+
+    private void SaveSidebarWidth() =>
+        _s.Db.SetSetting(SidebarWidthSetting, SidebarColumn.ActualWidth.ToString("0", System.Globalization.CultureInfo.InvariantCulture));
 
     // ---------------------------------------------------------------- dialogs
 
