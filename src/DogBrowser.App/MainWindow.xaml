@@ -46,6 +46,7 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <!-- Back and reload next to the address: the only page controls, kept small. -->
@@ -159,7 +160,15 @@
                 </TreeView.ItemTemplate>
             </TreeView>
 
-            <Grid Grid.Row="3" ColumnSpacing="2" Padding="0,8,0,0" BorderThickness="0,1,0,0" BorderBrush="{StaticResource DogDividerBrush}">
+            <!-- A new version: one quiet line above the footer, never a pop-up. -->
+            <InfoBar x:Name="UpdateBar" Grid.Row="3" IsOpen="False" Severity="Informational" IsClosable="True"
+                     Title="Nova versão" Closed="UpdateBar_Closed">
+                <InfoBar.ActionButton>
+                    <Button x:Name="UpdateButton" Content="Atualizar" Click="UpdateButton_Click" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+
+            <Grid Grid.Row="4" ColumnSpacing="2" Padding="0,8,0,0" BorderThickness="0,1,0,0" BorderBrush="{StaticResource DogDividerBrush}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -217,6 +226,9 @@
                             <MenuFlyoutItem Text="Sincronização entre computadores…" Click="Sync_Click" />
                             <MenuFlyoutItem Text="Importar favoritos do Chrome, Edge…" Click="ImportBookmarks_Click" />
                             <MenuFlyoutItem Text="Importar farejada (Markdown da área de transferência)" Click="ImportMarkdown_Click" />
+                            <MenuFlyoutSeparator />
+                            <ToggleMenuFlyoutItem x:Name="AutoUpdateToggle" Text="Procurar atualizações ao abrir" Click="AutoUpdateToggle_Click" />
+                            <MenuFlyoutItem Text="Procurar atualizações agora" Click="CheckUpdates_Click" />
                             <MenuFlyoutSeparator />
                             <MenuFlyoutItem Text="Atalhos de teclado" Click="Shortcuts_Click" />
                             <MenuFlyoutItem Text="Sobre o Dog Browser" Click="About_Click" />

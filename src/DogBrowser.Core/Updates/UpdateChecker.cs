@@ -1,0 +1,111 @@
+using System.Net.Http.Headers;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace DogBrowser.Core.Updates;
+
+/// <summary>A newer Dog Browser on GitHub Releases, with the installer for this computer.</summary>
+public sealed record UpdateInfo(Version Version, string Tag, string InstallerUrl, string InstallerName, long InstallerSize, string ReleaseUrl);
+
+/// <summary>
+/// Asks GitHub for the latest release and downloads its installer. The only data sent is a
+/// plain request to api.github.com (no identifiers); GitHub sees the IP address, as with any site.
+/// </summary>
+public sealed partial class UpdateChecker(HttpClient http, string repository = UpdateChecker.DefaultRepository)
+{
+    public const string DefaultRepository = "mtgr18977/DogBrowser";
+
+    public static string LatestReleaseApi(string repository) => $"https://api.github.com/repos/{repository}/releases/latest";
+
+    /// <summary>Returns the update when the latest release is newer than <paramref name="current"/>, otherwise null.</summary>
+    public async Task<UpdateInfo?> CheckAsync(Version current, Architecture arch, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, LatestReleaseApi(repository));
+        request.Headers.UserAgent.Add(new ProductInfoHeaderValue("DogBrowser", current.ToString(3)));
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
+        using var response = await http.SendAsync(request, ct).ConfigureAwait(false);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            return null; // no release yet
+        response.EnsureSuccessStatusCode();
+        var json = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        return Parse(json, current, arch);
+    }
+
+    /// <summary>Reads a GitHub "latest release" response. Public for tests.</summary>
+    public static UpdateInfo? Parse(string json, Version current, Architecture arch)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        if (root.TryGetProperty("draft", out var draft) && draft.GetBoolean())
+            return null;
+        if (root.TryGetProperty("prerelease", out var pre) && pre.GetBoolean())
+            return null;
+        var tag = root.GetProperty("tag_name").GetString() ?? "";
+        if (ParseVersion(tag) is not { } latest || Normalize(latest) <= Normalize(current))
+            return null;
+
+        var suffix = arch == Architecture.Arm64 ? "-arm64.exe" : "-x64.exe";
+        foreach (var asset in root.GetProperty("assets").EnumerateArray())
+        {
+            var name = asset.GetProperty("name").GetString() ?? "";
+            if (!name.StartsWith("DogBrowser-Setup-", StringComparison.OrdinalIgnoreCase) ||
+                !name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+                continue;
+            var url = asset.GetProperty("browser_download_url").GetString() ?? "";
+            if (!url.StartsWith("https://github.com/", StringComparison.Ordinal))
+                continue;
+            return new UpdateInfo(latest, tag, url, name, asset.GetProperty("size").GetInt64(),
+                root.TryGetProperty("html_url", out var html) ? html.GetString() ?? "" : "");
+        }
+        return null; // release without an installer for this architecture
+    }
+
+    /// <summary>"v0.1.42" → 0.1.42. Null for tags that are not versions.</summary>
+    public static Version? ParseVersion(string tag)
+    {
+        var m = VersionTag().Match(tag);
+        return m.Success && Version.TryParse(m.Groups[1].Value, out var v) ? v : null;
+    }
+
+    private static Version Normalize(Version v) => new(v.Major, Math.Max(v.Minor, 0), Math.Max(v.Build, 0));
+
+    /// <summary>Downloads the installer to <paramref name="directory"/> and checks its size. Returns the file path.</summary>
+    public async Task<string> DownloadAsync(UpdateInfo update, string directory, IProgress<double>? progress = null, CancellationToken ct = default)
+    {
+        Directory.CreateDirectory(directory);
+        var path = Path.Combine(directory, update.InstallerName);
+        var temp = path + ".part";
+        using (var response = await http.GetAsync(update.InstallerUrl, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
+        {
+            response.EnsureSuccessStatusCode();
+            await using var source = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+            await using var target = File.Create(temp);
+            var buffer = new byte[81920];
+            long total = 0;
+            int read;
+            while ((read = await source.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+            {
+                await target.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
+                total += read;
+                if (update.InstallerSize > 0)
+                    progress?.Report((double)total / update.InstallerSize);
+            }
+        }
+        if (update.InstallerSize > 0 && new FileInfo(temp).Length != update.InstallerSize)
+        {
+            File.Delete(temp);
+            throw new InvalidDataException("O download do instalador veio incompleto.");
+        }
+        File.Move(temp, path, overwrite: true);
+        return path;
+    }
+
+    /// <summary>True when the last check is older than <paramref name="interval"/> (or never happened).</summary>
+    public static bool IsDue(string? lastCheck, DateTimeOffset now, TimeSpan interval) =>
+        !DateTimeOffset.TryParse(lastCheck, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var last)
+        || now - last >= interval;
+
+    [GeneratedRegex(@"^v?(\d+\.\d+(?:\.\d+)?)$")]
+    private static partial Regex VersionTag();
+}

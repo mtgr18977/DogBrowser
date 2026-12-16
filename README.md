@@ -8,6 +8,8 @@ Um browser nativo para Windows sem abas: toda a navegação vive numa árvore de
 
 Cada PR mesclado na `main` gera um [Release](https://github.com/mtgr18977/DogBrowser/releases) com o instalador (`DogBrowser-Setup-…-x64.exe` ou `-arm64.exe`) e zips portáteis, tudo compilado no Actions. O instalador não pede administrador: instala em `%LOCALAPPDATA%\Programs\Dog Browser`, cria o atalho no Menu Iniciar e aparece em Aplicativos instalados para desinstalar. Seus dados ficam em `%LOCALAPPDATA%\DogBrowser` e sobrevivem a atualizações.
 
+O app instalado procura versão nova uma vez por dia. Quando há, aparece um aviso discreto na barra lateral; "Atualizar" baixa o instalador do release, instala por cima e reabre o Dog. Também dá para procurar na hora em Menu > Procurar atualizações agora.
+
 ## Como usar
 
 | Ação | Como |
@@ -73,7 +75,7 @@ Assinatura de código gratuita fornecida por [SignPath.io](https://about.signpat
 - Autores e revisores: [mtgr18977](https://github.com/mtgr18977) (dono do repositório). Contribuições de outras pessoas entram só por pull request revisado e mesclado por ele.
 - Aprovação da assinatura: [mtgr18977](https://github.com/mtgr18977). Só são assinados os instaladores compilados pelo GitHub Actions a partir da `main`.
 
-**Privacidade:** o Dog Browser não envia dados a nenhum servidor do projeto e não tem telemetria. Fora os sites que você abre, ele só se conecta para baixar as listas de bloqueio de anúncios (listadas abaixo), uma vez por dia, dos sites de quem as publica ou de cópias delas no GitHub. A sincronização entre computadores, se você ligar, só escreve arquivos numa pasta do seu computador (por exemplo a do Google Drive).
+**Privacidade:** o Dog Browser não envia dados a nenhum servidor do projeto e não tem telemetria. Fora os sites que você abre, ele só se conecta para baixar as listas de bloqueio de anúncios (listadas abaixo), uma vez por dia, dos sites de quem as publica ou de cópias delas no GitHub. Uma vez por dia ele também pergunta ao GitHub (api.github.com) se há versão nova; dá para desligar em Menu > Procurar atualizações ao abrir. A sincronização entre computadores, se você ligar, só escreve arquivos numa pasta do seu computador (por exemplo a do Google Drive).
 
 ## Licenças de terceiros
 
