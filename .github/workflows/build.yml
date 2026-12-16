@@ -160,7 +160,9 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.SIGNPATH_ORGANIZATION_ID != ''
         uses: actions/upload-artifact@v4
         with:
-          name: DogBrowser-Setup-unsigned-${{ matrix.rid }}
+          # Not "DogBrowser-Setup-*": the release job collects that pattern, and the unsigned copy
+          # (same file name) could then overwrite the signed one in the release.
+          name: unsigned-DogBrowser-Setup-${{ matrix.rid }}
           path: dist/DogBrowser-Setup-*.exe
           if-no-files-found: error
       - name: Sign the installer (SignPath)
@@ -353,13 +355,15 @@ jobs:
             name=$(basename "$dir")
             (cd "$dir" && zip -qr "$GITHUB_WORKSPACE/dist/$name.zip" .)
           done
+          # Checksums people can compare with what they downloaded.
+          (cd dist && sha256sum *.exe *.zip *.dmg > SHA256SUMS.txt)
           ls -l dist
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="v0.1.${{ github.run_number }}"
-          gh release create "$tag" dist/*.exe dist/*.zip dist/*.dmg \
+          gh release create "$tag" dist/*.exe dist/*.zip dist/*.dmg dist/SHA256SUMS.txt \
             --repo "${{ github.repository }}" \
             --target "${{ github.sha }}" \
             --title "Dog Browser $tag" \

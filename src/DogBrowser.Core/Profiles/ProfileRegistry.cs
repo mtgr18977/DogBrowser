@@ -49,11 +49,16 @@ public sealed class ProfileRegistry
             // A broken file must not lock anyone out: start again with the default profile.
         }
         list ??= [];
-        list.RemoveAll(p => string.IsNullOrWhiteSpace(p.Id) || p.Id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || p.Id.Contains(".."));
+        // The id becomes a folder name that "Apagar perfil" deletes: letters, digits, - and _ only
+        // (an id like "." would point at the Profiles folder itself).
+        list.RemoveAll(p => !IsValidId(p.Id));
         if (!list.Any(p => p.Id == DefaultId))
             list.Insert(0, new ProfileInfo(DefaultId, "Pessoal"));
         return new ProfileRegistry(root, list);
     }
+
+    public static bool IsValidId(string? id) =>
+        id is { Length: > 0 and <= 64 } && char.IsAsciiLetterOrDigit(id[0]) && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 
     public ProfileInfo? Find(string? id) => _profiles.FirstOrDefault(p => string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase));
 

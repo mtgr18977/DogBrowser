@@ -20,5 +20,6 @@ serde_json = "1"
 opt-level = 3
 lto = true
 codegen-units = 1
-panic = "abort"
+# unwind, not abort: lib.rs catches panics at the C boundary instead of taking the browser down.
+panic = "unwind"
 strip = true
