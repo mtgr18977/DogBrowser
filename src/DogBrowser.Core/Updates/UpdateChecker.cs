@@ -6,7 +6,8 @@ using System.Text.RegularExpressions;
 namespace DogBrowser.Core.Updates;
 
 /// <summary>A newer Dog Browser on GitHub Releases, with the installer for this computer.</summary>
-public sealed record UpdateInfo(Version Version, string Tag, string InstallerUrl, string InstallerName, long InstallerSize, string ReleaseUrl);
+/// <param name="Sha256">The installer's SHA-256 (lowercase hex) as GitHub computed it on upload, when the API gave one.</param>
+public sealed record UpdateInfo(Version Version, string Tag, string InstallerUrl, string InstallerName, long InstallerSize, string ReleaseUrl, string? Sha256 = null);
 
 /// <summary>
 /// Asks GitHub for the latest release and downloads its installer. The only data sent is a
@@ -48,7 +49,7 @@ public sealed partial class UpdateChecker(HttpClient http, string repository = U
         var suffix = arch == Architecture.Arm64 ? "-arm64.exe" : "-x64.exe";
         foreach (var asset in root.GetProperty("assets").EnumerateArray())
         {
-            var name = asset.GetProperty("name").GetString() ?? "";
+            var name = Path.GetFileName(asset.GetProperty("name").GetString() ?? "");
             if (!name.StartsWith("DogBrowser-Setup-", StringComparison.OrdinalIgnoreCase) ||
                 !name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
                 continue;
@@ -56,9 +57,23 @@ public sealed partial class UpdateChecker(HttpClient http, string repository = U
             if (!url.StartsWith("https://github.com/", StringComparison.Ordinal))
                 continue;
             return new UpdateInfo(latest, tag, url, name, asset.GetProperty("size").GetInt64(),
-                root.TryGetProperty("html_url", out var html) ? html.GetString() ?? "" : "");
+                root.TryGetProperty("html_url", out var html) ? html.GetString() ?? "" : "",
+                Sha256Of(asset));
         }
         return null; // release without an installer for this architecture
+    }
+
+    /// <summary>GitHub's "digest": "sha256:&lt;hex&gt;" on a release asset. Null when absent or not SHA-256.</summary>
+    private static string? Sha256Of(JsonElement asset)
+    {
+        if (!asset.TryGetProperty("digest", out var d) || d.ValueKind != JsonValueKind.String)
+            return null;
+        var value = d.GetString() ?? "";
+        const string prefix = "sha256:";
+        if (!value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            return null;
+        var hex = value[prefix.Length..].ToLowerInvariant();
+        return hex.Length == 64 && hex.All(Uri.IsHexDigit) ? hex : null;
     }
 
     /// <summary>"v0.1.42" → 0.1.42. Null for tags that are not versions.</summary>
@@ -74,28 +89,41 @@ public sealed partial class UpdateChecker(HttpClient http, string repository = U
     public async Task<string> DownloadAsync(UpdateInfo update, string directory, IProgress<double>? progress = null, CancellationToken ct = default)
     {
         Directory.CreateDirectory(directory);
-        var path = Path.Combine(directory, update.InstallerName);
+        var name = Path.GetFileName(update.InstallerName);
+        if (name.Length == 0)
+            throw new InvalidDataException("Nome de instalador inválido.");
+        var path = Path.Combine(directory, name);
         var temp = path + ".part";
+        string actualSha256;
         using (var response = await http.GetAsync(update.InstallerUrl, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
         {
             response.EnsureSuccessStatusCode();
             await using var source = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
             await using var target = File.Create(temp);
+            using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
             var buffer = new byte[81920];
             long total = 0;
             int read;
             while ((read = await source.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
             {
                 await target.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
+                hash.AppendData(buffer, 0, read);
                 total += read;
                 if (update.InstallerSize > 0)
                     progress?.Report((double)total / update.InstallerSize);
             }
+            actualSha256 = Convert.ToHexStringLower(hash.GetHashAndReset());
         }
         if (update.InstallerSize > 0 && new FileInfo(temp).Length != update.InstallerSize)
         {
             File.Delete(temp);
             throw new InvalidDataException("O download do instalador veio incompleto.");
+        }
+        // The setup runs with the user's rights: never run a file that is not the one GitHub published.
+        if (update.Sha256 is { } expected && !string.Equals(expected, actualSha256, StringComparison.OrdinalIgnoreCase))
+        {
+            File.Delete(temp);
+            throw new InvalidDataException("O instalador baixado não confere com o publicado no GitHub (SHA-256 diferente).");
         }
         File.Move(temp, path, overwrite: true);
         return path;

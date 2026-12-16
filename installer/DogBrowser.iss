@@ -60,6 +60,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "terceiros.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\Dog Browser"; Filename: "{app}\DogBrowser.exe"
@@ -70,12 +72,24 @@ Filename: "{app}\DogBrowser.exe"; Description: "{cm:LaunchProgram,Dog Browser}";
 ; Automatic updates run the setup silently with /RELAUNCH=1: open Dog again when done.
 Filename: "{app}\DogBrowser.exe"; Flags: nowait skipifnotsilent; Check: ShouldRelaunch
 
-[UninstallDelete]
-; Old files from previous versions in the install folder. User data (%LOCALAPPDATA%\DogBrowser) is kept.
-Type: filesandordirs; Name: "{app}"
+; Old files from previous versions are removed by the [Code] below, and only from a folder
+; named "Dog Browser": an [UninstallDelete] of {app} would wipe a folder like "Documentos"
+; if someone had chosen it as the install folder. User data (%LOCALAPPDATA%\DogBrowser) is kept.
 
 [Code]
 function ShouldRelaunch: Boolean;
 begin
   Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  AppDir: String;
+begin
+  if CurUninstallStep = usPostUninstall then
+  begin
+    AppDir := RemoveBackslashUnlessRoot(ExpandConstant('{app}'));
+    if CompareText(ExtractFileName(AppDir), 'Dog Browser') = 0 then
+      DelTree(AppDir, True, True, True);
+  end;
 end;

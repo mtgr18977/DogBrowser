@@ -36,7 +36,7 @@ Os instaladores compilados a partir da `main` são assinados via [SignPath.io](h
 |---|---|
 | 1 | Uma vez por dia, o Dog pergunta ao GitHub (`api.github.com`) qual é o último release |
 | 2 | Se há versão nova, aparece um aviso discreto na barra lateral |
-| 3 | "Atualizar" baixa o instalador da sua arquitetura e confere o tamanho |
+| 3 | "Atualizar" baixa o instalador da sua arquitetura e confere o tamanho e o SHA-256 que o GitHub publica para o arquivo. Se não bater, nada roda |
 | 4 | O instalador roda em silêncio por cima da versão atual (`/SILENT /RELAUNCH=1`) |
 | 5 | O Dog reabre sozinho, com tudo como estava |
 

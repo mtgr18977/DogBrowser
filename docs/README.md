@@ -18,6 +18,7 @@ O código é aberto, sob a [licença MIT](../LICENSE).
 | [Favoritos, histórico e downloads](favoritos-historico-downloads.md) | Importar favoritos, Markdown, histórico e gerenciador de downloads |
 | [Instalação e atualizações](instalacao-e-atualizacoes.md) | Instalador, releases, atualização automática, onde ficam os dados |
 | [Privacidade](privacidade.md) | Com quem o Dog conversa (quase ninguém) |
+| [Segurança](seguranca.md) | O que o Dog bloqueia por você e o que ainda depende de você |
 | [Dog Browser no Mac](macos.md) | Instalar o .dmg, o que é igual e o que muda no Mac, assinatura da Apple |
 | [Arquitetura](arquitetura.md) | .NET 10, WinUI 3, WebView2, SQLite, Rust, e como as peças se encaixam |
 | [Compilar e contribuir](compilar-e-contribuir.md) | Pré-requisitos, comandos, testes, CI e como mandar um PR |

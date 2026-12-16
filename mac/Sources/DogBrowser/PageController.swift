@@ -1,4 +1,5 @@
 import AppKit
+import CoreServices
 import DogCore
 import WebKit
 
@@ -30,6 +31,8 @@ final class PageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
     private var observations: [Int64: [NSKeyValueObservation]] = [:]
     private var downloads = Set<WKDownload>()
     private var popups: [PopupWindowController] = []
+    private var downloadTargets: [ObjectIdentifier: URL] = [:]
+    private let linkLimiter = LinkLimiter(count: 8, per: 3)
 
     /// The view the window shows; the container swaps it in.
     var shownView: DogWebView?
@@ -156,11 +159,14 @@ final class PageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
     // MARK: messages from the page script
 
     func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard let body = message.body as? [String: Any], let type = body["type"] as? String,
+        // Only the page itself (our script runs in the main frame), never an ad in an iframe.
+        guard message.frameInfo.isMainFrame, let body = message.body as? [String: Any], let type = body["type"] as? String,
               let wv = message.webView as? DogWebView else { return }
         switch type {
         case "link":
-            guard let url = body["url"] as? String else { return }
+            // Any script on the page can post this, not only our click handler: web addresses
+            // only, and not a flood of them (a page must not fill the tree).
+            guard let url = body["url"] as? String, UrlSafety.isWeb(url), linkLimiter.take(wv.nodeId) else { return }
             var mods: LinkModifiers = []
             if body["command"] as? Bool == true { mods.insert(.command) }
             if body["shift"] as? Bool == true { mods.insert(.shift) }
@@ -178,6 +184,7 @@ final class PageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
     /// A link click: a new page in the tree (child, or sibling with Shift), or the page that is
     /// already open. Cmd-click opens it without leaving the current page.
     func openLink(_ url: String, from wv: DogWebView, modifiers: LinkModifiers) {
+        guard UrlSafety.isWeb(url) else { return }
         let decision = model.router.decide(NavigationRequest(targetUrl: url, sourceNodeId: wv.nodeId, origin: .linkClick, modifiers: modifiers))
         if decision.action == .stayInPage {
             if let u = URL(string: url) { wv.load(URLRequest(url: u)) }
@@ -213,10 +220,11 @@ final class PageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
         if action.targetFrame?.isMainFrame == true {
             model.adblock.apply(to: webView.configuration.userContentController, url: action.request.url?.absoluteString)
         }
-        if let scheme = action.request.url?.scheme?.lowercased(), !["http", "https", "about", "blob", "data", "file", "javascript"].contains(scheme) {
-            // mailto:, zoommtg:, etc.: hand over to the system.
-            if let url = action.request.url { NSWorkspace.shared.open(url) }
+        if let url = action.request.url, UrlSafety.isExternalApp(url.absoluteString) {
+            // mailto:, zoommtg:, etc.: hand over to the system, but only from the page itself
+            // and after asking, as Safari does. An ad in an iframe opens nothing.
             decisionHandler(.cancel, preferences)
+            if action.targetFrame?.isMainFrame != false { askToOpenExternally(url, from: webView) }
             return
         }
         decisionHandler(.allow, preferences)
@@ -266,6 +274,11 @@ final class PageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
                  windowFeatures: WKWindowFeatures) -> WKWebView? {
         let source = (webView as? DogWebView)?.nodeId
         let url = action.request.url?.absoluteString ?? ""
+        if !UrlSafety.isWebOrBlank(url) {
+            // window.open("mailto:...") asks like a link does; file://, javascript: and the like open nothing.
+            if let u = action.request.url, UrlSafety.isExternalApp(url) { askToOpenExternally(u, from: webView) }
+            return nil
+        }
         let hasFeatures = windowFeatures.width != nil || windowFeatures.height != nil || windowFeatures.x != nil || windowFeatures.y != nil
         let decision = model.router.decide(NavigationRequest(targetUrl: url, sourceNodeId: source, origin: .newWindow,
                                                              modifiers: action.modifierFlags.contains(.command) ? [.command] : [],
@@ -288,6 +301,21 @@ final class PageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
     }
 
     func popupClosed(_ popup: PopupWindowController) { popups.removeAll { $0 === popup } }
+
+    /// "Abrir no Zoom?" before a page hands an address to another app.
+    private func askToOpenExternally(_ url: URL, from webView: WKWebView) {
+        guard let app = NSWorkspace.shared.urlForApplication(toOpen: url) else {
+            model.showToast("Nenhum app no Mac abre endereços \(url.scheme ?? "")")
+            return
+        }
+        let appName = FileManager.default.displayName(atPath: app.path).replacingOccurrences(of: ".app", with: "")
+        let alert = NSAlert()
+        alert.messageText = "Abrir no \(appName)?"
+        alert.informativeText = "\(webView.url?.host ?? "Esta página") quer abrir um endereço \(url.scheme ?? "") no app \(appName)."
+        alert.addButton(withTitle: "Abrir")
+        alert.addButton(withTitle: "Cancelar")
+        if alert.runModal() == .alertFirstButtonReturn { NSWorkspace.shared.open(url) }
+    }
 
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo,
                  completionHandler: @escaping () -> Void) {
@@ -350,16 +378,35 @@ final class PageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
             target = folder.appendingPathComponent(ext.isEmpty ? "\(base) (\(n))" : "\(base) (\(n)).\(ext)")
         }
         model.showToast("Baixando \(target.lastPathComponent)…")
+        downloadTargets[ObjectIdentifier(download)] = target
         completionHandler(target)
     }
 
     func downloadDidFinish(_ download: WKDownload) {
         downloads.remove(download)
+        if let file = downloadTargets.removeValue(forKey: ObjectIdentifier(download)) {
+            Self.quarantine(file, from: download.originalRequest?.url)
+        }
         model.showToast("Download concluído na pasta Downloads.")
+    }
+
+    /// Marks a download as coming from the internet, as Safari does, so Gatekeeper checks an app
+    /// or installer before it first runs. Without it a downloaded .app would open unchecked.
+    static func quarantine(_ file: URL, from origin: URL?) {
+        var props: [String: Any] = [
+            kLSQuarantineTypeKey as String: kLSQuarantineTypeWebDownload as String,
+            kLSQuarantineAgentNameKey as String: "Dog Browser",
+        ]
+        if let origin { props[kLSQuarantineDataURLKey as String] = origin }
+        var url = file
+        var values = URLResourceValues()
+        values.quarantineProperties = props
+        try? url.setResourceValues(values)
     }
 
     func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
         downloads.remove(download)
+        downloadTargets.removeValue(forKey: ObjectIdentifier(download))
         model.showToast("O download falhou: \(error.localizedDescription)")
     }
 }
@@ -385,27 +432,59 @@ final class PopupWindowController: NSWindowController, NSWindowDelegate, WKUIDel
         window.delegate = self
         webView.uiDelegate = self
         webView.allowsMagnification = true
-        let titleObs = webView.observe(\.title) { [weak window] wv, _ in
-            MainActor.assumeIsolated { if let t = wv.title, !t.isEmpty { window?.title = t } }
+        // No address bar here, so the title always starts with the real site: a page can set
+        // any title ("Google: fazer login"), but not the host it was loaded from.
+        let update: (WKWebView) -> Void = { [weak window] wv in
+            window?.title = PopupWindowController.titleFor(url: wv.url, title: wv.title)
         }
-        observation = titleObs
+        observations = [
+            webView.observe(\.title) { wv, _ in MainActor.assumeIsolated { update(wv) } },
+            webView.observe(\.url) { wv, _ in MainActor.assumeIsolated { update(wv) } },
+        ]
     }
 
-    private var observation: NSKeyValueObservation?
+    private var observations: [NSKeyValueObservation] = []
+
+    static func titleFor(url: URL?, title: String?) -> String {
+        guard let url, let host = url.host, !host.isEmpty else { return (title?.isEmpty == false ? title! : "Janela temporária") }
+        let site = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        let prefix = url.scheme == "https" ? "🔒 \(site)" : "⚠ Não seguro · \(site)"
+        guard let title, !title.isEmpty else { return prefix }
+        return "\(prefix) — \(title)"
+    }
 
     required init?(coder: NSCoder) { fatalError() }
 
     func webViewDidClose(_ webView: WKWebView) { window?.close() }
 
     func windowWillClose(_ notification: Notification) {
-        observation = nil
+        observations = []
         controller?.popupClosed(self)
     }
 
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction,
                  windowFeatures: WKWindowFeatures) -> WKWebView? {
         // A popup opening another window (rare: some payment flows) opens it in the same popup.
-        if let url = action.request.url { webView.load(URLRequest(url: url)) }
+        if let url = action.request.url, UrlSafety.isWeb(url.absoluteString) { webView.load(URLRequest(url: url)) }
         return nil
+    }
+}
+
+/// Lets through at most `count` link messages per page in any `per` seconds.
+@MainActor
+final class LinkLimiter {
+    private let count: Int
+    private let per: TimeInterval
+    private var times: [Int64: [Date]] = [:]
+
+    init(count: Int, per: TimeInterval) { self.count = count; self.per = per }
+
+    func take(_ key: Int64) -> Bool {
+        let now = Date()
+        var recent = (times[key] ?? []).filter { now.timeIntervalSince($0) < per }
+        guard recent.count < count else { times[key] = recent; return false }
+        recent.append(now)
+        times[key] = recent
+        return true
     }
 }

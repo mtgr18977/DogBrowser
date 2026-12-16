@@ -15,7 +15,7 @@ public class UpdateCheckerTests
           "assets": [
             { "name": "DogBrowser-win-x64.zip", "size": 10, "browser_download_url": "https://github.com/mtgr18977/DogBrowser/releases/download/v0.1.45/DogBrowser-win-x64.zip" },
             { "name": "DogBrowser-Setup-0.1.45-arm64.exe", "size": 200, "browser_download_url": "https://github.com/mtgr18977/DogBrowser/releases/download/v0.1.45/DogBrowser-Setup-0.1.45-arm64.exe" },
-            { "name": "DogBrowser-Setup-0.1.45-x64.exe", "size": 100, "browser_download_url": "https://github.com/mtgr18977/DogBrowser/releases/download/v0.1.45/DogBrowser-Setup-0.1.45-x64.exe" }
+            { "name": "DogBrowser-Setup-0.1.45-x64.exe", "size": 100, "digest": "sha256:cd00e292c5970d3c5e2f0ffa5171e555bc46bfc4faddfb4a418b6840b86e79a3", "browser_download_url": "https://github.com/mtgr18977/DogBrowser/releases/download/v0.1.45/DogBrowser-Setup-0.1.45-x64.exe" }
           ]
         }
         """;
@@ -28,6 +28,10 @@ public class UpdateCheckerTests
         Assert.Equal(new Version(0, 1, 45), x64.Version);
         Assert.Equal("DogBrowser-Setup-0.1.45-x64.exe", x64.InstallerName);
         Assert.Equal(100, x64.InstallerSize);
+        Assert.Equal("cd00e292c5970d3c5e2f0ffa5171e555bc46bfc4faddfb4a418b6840b86e79a3", x64.Sha256);
+        Assert.Null(arm64Sha());
+
+        static string? arm64Sha() => UpdateChecker.Parse(Release, new Version(0, 1, 38), Architecture.Arm64)!.Sha256;
 
         var arm = UpdateChecker.Parse(Release, new Version(0, 1, 38), Architecture.Arm64);
         Assert.Equal("DogBrowser-Setup-0.1.45-arm64.exe", arm!.InstallerName);
@@ -90,6 +94,15 @@ public class UpdateCheckerTests
 
             var shortUpdate = update with { InstallerSize = 999 };
             await Assert.ThrowsAsync<InvalidDataException>(() => checker.DownloadAsync(shortUpdate, dir.FullName, ct: TestContext.Current.CancellationToken));
+
+            // Same size, different bytes than GitHub published: never handed to the caller to run.
+            var tampered = update with { Sha256 = new string('a', 64) };
+            await Assert.ThrowsAsync<InvalidDataException>(() => checker.DownloadAsync(tampered, dir.FullName, ct: TestContext.Current.CancellationToken));
+
+            // A name with folders in it stays inside the download folder.
+            var sneaky = update with { InstallerName = @"..\..\DogBrowser-Setup-9-x64.exe" };
+            var inside = await checker.DownloadAsync(sneaky, dir.FullName, ct: TestContext.Current.CancellationToken);
+            Assert.Equal(dir.FullName, Path.GetDirectoryName(inside));
         }
         finally
         {
