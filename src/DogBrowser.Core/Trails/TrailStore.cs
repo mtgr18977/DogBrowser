@@ -431,11 +431,13 @@ public sealed class TrailStore
                 continue;
             if (localTombs.TryGetValue(r.Uid, out var tomb) && tomb.DeletedAt >= r.UpdatedAt)
                 continue;
+            // Another computer's file is outside input: keep only web addresses (no file://, javascript:...).
+            var remoteUrl = DogBrowser.Core.Navigation.UrlSafety.WebOrNull(r.Url);
             if (byUid.TryGetValue(r.Uid, out var local))
             {
                 if (r.UpdatedAt <= local.UpdatedAt)
                     continue;
-                if (local.Url != r.Url)
+                if (local.Url != remoteUrl)
                     Unindex(local);
             }
             else
@@ -446,7 +448,7 @@ public sealed class TrailStore
             }
             local.Kind = r.Kind;
             local.Title = r.Title;
-            local.Url = r.Url;
+            local.Url = remoteUrl;
             local.Emoji = r.Emoji;
             local.Note = r.Note;
             local.CreatedAt = r.CreatedAt;

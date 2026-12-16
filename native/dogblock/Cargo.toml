@@ -2,7 +2,7 @@
 name = "dogblock"
 version = "0.1.0"
 edition = "2021"
-license = "MPL-2.0"
+license = "MIT"
 description = "C ABI wrapper around Brave's adblock-rust engine for Dog Browser"
 publish = false
 

@@ -366,9 +366,11 @@ public final class TrailStore {
         for r in remote where !r.uid.isEmpty {
             if let tomb = localTombs[r.uid], tomb.deletedAt >= r.updatedAt { continue }
             let local: TrailNode
+            // Another computer's file is outside input: keep only web addresses (no file://, javascript:...).
+            let remoteUrl = UrlSafety.webOrNil(r.url)
             if let existing = byUid[r.uid] {
                 if r.updatedAt <= existing.updatedAt { continue }
-                if existing.url != r.url { unindex(existing) }
+                if existing.url != remoteUrl { unindex(existing) }
                 local = existing
             } else {
                 local = TrailNode()
@@ -381,7 +383,7 @@ public final class TrailStore {
             }
             local.kind = r.kind
             local.title = r.title
-            local.url = r.url
+            local.url = remoteUrl
             local.emoji = r.emoji
             local.note = r.note
             local.createdAt = r.createdAt

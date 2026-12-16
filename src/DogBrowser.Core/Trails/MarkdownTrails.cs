@@ -70,10 +70,12 @@ public static partial class MarkdownTrails
             TrailNode node;
             var link = Link().Match(text);
             var bare = text.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || text.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
-            if (link.Success)
+            if (link.Success && DogBrowser.Core.Navigation.UrlSafety.IsWeb(link.Groups["url"].Value))
                 node = store.AddChildPage(parent, link.Groups["url"].Value, Unescape(link.Groups["title"].Value));
             else if (bare)
                 node = store.AddChildPage(parent, text);
+            else if (link.Success) // [title](file:...) or javascript:: keep the title, not the address
+                node = store.CreateFolder(Unescape(link.Groups["title"].Value), parent);
             else
             {
                 node = store.CreateFolder(Unescape(text), parent);

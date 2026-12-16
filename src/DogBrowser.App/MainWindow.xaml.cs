@@ -528,6 +528,8 @@ public sealed partial class MainWindow : Window, IPageHost
 
     public void OnLinkRequested(PageView page, string url, LinkModifiers modifiers)
     {
+        if (!UrlSafety.IsWeb(url))
+            return; // PageView already checks; the tree only ever gets web pages from a page
         var decision = _s.Router.Decide(new NavigationRequest(url, page.NodeId, NavigationOrigin.LinkClick, modifiers));
         switch (decision.Action)
         {
@@ -589,6 +591,14 @@ public sealed partial class MainWindow : Window, IPageHost
         }
 
         e.Handled = true;
+        if (!UrlSafety.IsWeb(e.Uri))
+        {
+            // mailto:, zoommtg:... go through the page, so the web view asks before opening the app.
+            // file://, javascript: and the like are dropped: a page must not open them through Dog.
+            if (UrlSafety.IsExternalApp(e.Uri) && e.IsUserInitiated)
+                page.Navigate(e.Uri);
+            return;
+        }
         switch (decision.Action)
         {
             case RouteAction.StayInPage:
@@ -2051,18 +2061,21 @@ public sealed partial class MainWindow : Window, IPageHost
         {
             Title = "Dog Browser";
             PageSiteText.Text = PageTitleText.Text = "";
-            PageLockIcon.Visibility = PageSeparator.Visibility = Visibility.Collapsed;
+            PageLockIcon.Visibility = PageSeparator.Visibility = PageInsecureText.Visibility = Visibility.Collapsed;
             return;
         }
         var title = string.IsNullOrWhiteSpace(node.Title) ? "" : node.Title;
         Title = $"{(title.Length > 0 ? title : node.Url)} – Dog Browser";
         Uri.TryCreate(node.Url, UriKind.Absolute, out var uri);
-        var host = uri?.Host ?? "";
-        if (host.StartsWith("www.", StringComparison.OrdinalIgnoreCase))
-            host = host[4..];
+        // Look-alike names in other scripts show as punycode (see SiteDisplay).
+        var host = uri is { Host.Length: > 0 } ? SiteDisplay.Host(uri) : "";
         PageSiteText.Text = host;
         PageTitleText.Text = title;
-        PageLockIcon.Visibility = uri?.Scheme == "https" ? Visibility.Visible : Visibility.Collapsed;
+        var secure = uri?.Scheme == Uri.UriSchemeHttps;
+        var insecure = uri?.Scheme == Uri.UriSchemeHttp && !uri.IsLoopback;
+        PageLockIcon.Glyph = insecure ? "\uE7BA" : "\uE72E"; // warning / lock
+        PageLockIcon.Visibility = secure || insecure ? Visibility.Visible : Visibility.Collapsed;
+        PageInsecureText.Visibility = insecure ? Visibility.Visible : Visibility.Collapsed;
         PageSeparator.Visibility = host.Length > 0 && title.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 

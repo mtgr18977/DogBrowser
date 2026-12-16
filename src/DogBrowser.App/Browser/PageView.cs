@@ -33,6 +33,7 @@ public sealed class PageView : IDisposable
     private CosmeticResources? _cosmetic;
     private double _restoreScrollY;
     private bool _disposed;
+    private readonly LinkRateLimiter _linkLimiter = new(count: 8, per: TimeSpan.FromSeconds(3));
 
     public PageView(long nodeId, BrowserServices services, IPageHost host)
     {
@@ -268,11 +269,16 @@ public sealed class PageView : IDisposable
             switch (msg.GetProperty("type").GetString())
             {
                 case "link":
+                    // Any page can post this message, not only our click handler: accept web
+                    // addresses only, and not a flood of them (a page must not fill the tree).
+                    var linkUrl = msg.GetProperty("url").GetString();
+                    if (!UrlSafety.IsWeb(linkUrl) || !_linkLimiter.TryTake())
+                        return;
                     var mods = LinkModifiers.None;
                     if (msg.GetProperty("ctrl").GetBoolean()) mods |= LinkModifiers.Ctrl;
                     if (msg.GetProperty("shift").GetBoolean()) mods |= LinkModifiers.Shift;
                     if (msg.GetProperty("alt").GetBoolean()) mods |= LinkModifiers.Alt;
-                    _host.OnLinkRequested(this, msg.GetProperty("url").GetString()!, mods);
+                    _host.OnLinkRequested(this, linkUrl!, mods);
                     break;
 
                 case "command":
@@ -295,7 +301,8 @@ public sealed class PageView : IDisposable
                     break;
 
                 case "cosmetic":
-                    var pageUrl = msg.GetProperty("url").GetString()!;
+                    // The rules of the page actually loaded, not of an address the page claims.
+                    var pageUrl = sender.Source;
                     if (_services.Sites.For(pageUrl).AdblockPaused)
                         return;
                     var res = _services.Adblock.GetCosmeticResources(pageUrl);
@@ -366,5 +373,22 @@ internal static class DataUrl
         {
             return false;
         }
+    }
+}
+
+/// <summary>Lets through at most <c>count</c> events in any window of <c>per</c>.</summary>
+internal sealed class LinkRateLimiter(int count, TimeSpan per)
+{
+    private readonly Queue<DateTime> _times = new();
+
+    public bool TryTake()
+    {
+        var now = DateTime.UtcNow;
+        while (_times.Count > 0 && now - _times.Peek() > per)
+            _times.Dequeue();
+        if (_times.Count >= count)
+            return false;
+        _times.Enqueue(now);
+        return true;
     }
 }

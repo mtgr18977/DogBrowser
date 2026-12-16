@@ -68,7 +68,7 @@ public enum CommandParser {
         if !text.contains(" ") && hostPattern.firstMatch(in: text, range: range) != nil { return "https://" + text }
         if !text.contains(" ") && localPattern.firstMatch(in: text, range: range) != nil { return "http://" + text }
         let escaped = text.addingPercentEncoding(withAllowedCharacters: unreserved) ?? text
-        let template = searchTemplate.contains("{0}") ? searchTemplate : defaultSearchTemplate
+        let template = UrlSafety.isValidSearchTemplate(searchTemplate) ? searchTemplate : defaultSearchTemplate
         return template.replacingOccurrences(of: "{0}", with: escaped)
     }
 }

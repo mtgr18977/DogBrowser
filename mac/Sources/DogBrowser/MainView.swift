@@ -143,7 +143,7 @@ struct AddressButton: View {
     var body: some View {
         Button { model.openCommandBox(prefill: model.pageUrl) } label: {
             HStack(spacing: 6) {
-                Image(systemName: model.pageUrl.hasPrefix("https") ? "lock.fill" : "magnifyingglass")
+                Image(systemName: model.pageUrl.hasPrefix("https") ? "lock.fill" : isInsecure ? "exclamationmark.triangle" : "magnifyingglass")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Text(displayText)
@@ -162,7 +162,14 @@ struct AddressButton: View {
 
     private var displayText: String {
         if model.pageUrl.isEmpty { return "Buscar ou digitar endereço" }
-        return UrlNormalizer.hostOf(model.pageUrl) ?? model.pageUrl
+        let site = UrlNormalizer.hostOf(model.pageUrl) ?? model.pageUrl
+        return isInsecure ? "Não seguro · \(site)" : site
+    }
+
+    /// http on the internet (not localhost): what is typed there can be read on the way.
+    private var isInsecure: Bool {
+        guard model.pageUrl.lowercased().hasPrefix("http://"), let host = URL(string: model.pageUrl)?.host else { return false }
+        return !(host == "localhost" || host == "127.0.0.1" || host == "::1")
     }
 }
 

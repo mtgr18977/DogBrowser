@@ -27,7 +27,9 @@ public static partial class CommandParser
         if (!text.Contains(' ') && LocalHost().IsMatch(text))
             return "http://" + text;
 
-        return string.Format(searchTemplate, Uri.EscapeDataString(text));
+        // Replace, not string.Format: a template from the .conf or sync with other braces must not crash the box.
+        var template = UrlSafety.IsValidSearchTemplate(searchTemplate) ? searchTemplate : DefaultSearchTemplate;
+        return template.Replace("{0}", Uri.EscapeDataString(text), StringComparison.Ordinal);
     }
 
     // example.com, sub.example.co.uk/path?q=1, 192.168.0.1:8080

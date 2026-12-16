@@ -9,6 +9,12 @@ on:
 permissions:
   contents: read
 
+# The scriptlets run inside every page, so they come from a fixed, reviewed uBlock Origin
+# release, not from whatever is on its main branch. To update: change both lines together.
+env:
+  UBO_TAG: "1.77.4"
+  UBO_COMMIT: "107ff911f2c091fb38ef9b3d3c7e84e2d0eb18fa"
+
 jobs:
   core:
     name: Core and ad-block tests (Linux)
@@ -32,7 +38,8 @@ jobs:
       - name: Build uBlock Origin scriptlets
         shell: bash
         run: |
-          git clone --depth 1 --filter=blob:none --sparse https://github.com/gorhill/uBlock.git "$RUNNER_TEMP/ublock"
+          git clone --depth 1 --branch "$UBO_TAG" --filter=blob:none --sparse https://github.com/gorhill/uBlock.git "$RUNNER_TEMP/ublock"
+          test "$(git -C "$RUNNER_TEMP/ublock" rev-parse HEAD)" = "$UBO_COMMIT" || { echo "uBlock tag $UBO_TAG moved"; exit 1; }
           git -C "$RUNNER_TEMP/ublock" sparse-checkout set src/js/resources
           mkdir -p build
           node tools/build-scriptlets.mjs "$RUNNER_TEMP/ublock/src/js/resources/scriptlets.js" build/scriptlets.json
@@ -86,7 +93,8 @@ jobs:
       - name: Build uBlock Origin scriptlets
         shell: bash
         run: |
-          git clone --depth 1 --filter=blob:none --sparse https://github.com/gorhill/uBlock.git "$RUNNER_TEMP/ublock"
+          git clone --depth 1 --branch "$UBO_TAG" --filter=blob:none --sparse https://github.com/gorhill/uBlock.git "$RUNNER_TEMP/ublock"
+          test "$(git -C "$RUNNER_TEMP/ublock" rev-parse HEAD)" = "$UBO_COMMIT" || { echo "uBlock tag $UBO_TAG moved"; exit 1; }
           git -C "$RUNNER_TEMP/ublock" sparse-checkout set src/js/resources
           mkdir -p build
           node tools/build-scriptlets.mjs "$RUNNER_TEMP/ublock/src/js/resources/scriptlets.js" build/scriptlets.json
