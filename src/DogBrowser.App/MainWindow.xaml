@@ -48,23 +48,71 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <AutoSuggestBox
-                x:Name="CommandBox"
-                Grid.Row="0"
-                PlaceholderText="Endereço ou busca"
-                QueryIcon="Find"
-                QuerySubmitted="CommandBox_QuerySubmitted"
-                KeyDown="CommandBox_KeyDown"
-                ToolTipService.ToolTip="Ctrl+L. Enter abre uma nova página na farejada; Shift+Enter abre na página atual." />
+            <!-- Back and reload next to the address: the only page controls, kept small. -->
+            <Grid Grid.Row="0" ColumnSpacing="2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Button x:Name="BackButton" Style="{StaticResource DogIconButton}" Click="Back_Click" IsEnabled="False"
+                        ToolTipService.ToolTip="Voltar (Alt+←). Sem histórico, vai para a página de onde esta veio."
+                        AutomationProperties.Name="Voltar">
+                    <FontIcon Glyph="&#xE72B;" FontSize="13" />
+                </Button>
+                <Button x:Name="ReloadButton" Grid.Column="1" Style="{StaticResource DogIconButton}" Click="Reload_Click" IsEnabled="False"
+                        ToolTipService.ToolTip="Recarregar (F5 ou Ctrl+R)" AutomationProperties.Name="Recarregar">
+                    <FontIcon Glyph="&#xE72C;" FontSize="13" />
+                </Button>
+                <AutoSuggestBox
+                    x:Name="CommandBox"
+                    Grid.Column="2"
+                    Margin="4,0,0,0"
+                    PlaceholderText="Endereço ou busca"
+                    QueryIcon="Find"
+                    QuerySubmitted="CommandBox_QuerySubmitted"
+                    KeyDown="CommandBox_KeyDown"
+                    ToolTipService.ToolTip="Ctrl+L. Enter abre uma nova página na farejada; Shift+Enter abre na página atual." />
+            </Grid>
 
-            <Grid Grid.Row="1" Padding="8,0,0,0">
-                <TextBlock Text="FAREJADAS" FontSize="11" FontWeight="SemiBold" CharacterSpacing="60"
+            <Grid Grid.Row="1" Padding="8,0,0,0" ColumnSpacing="2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="TrailsHeader" Text="FAREJADAS" FontSize="11" FontWeight="SemiBold" CharacterSpacing="60"
                            Foreground="{StaticResource DogMutedBrush}" VerticalAlignment="Center" />
-                <Button Style="{StaticResource DogIconButton}" HorizontalAlignment="Right" Click="NewTrailhead_Click"
+                <!-- Search replaces the header while it is open. -->
+                <TextBox x:Name="TrailSearchBox" Visibility="Collapsed" Margin="-8,0,0,0"
+                         PlaceholderText="Buscar nas farejadas"
+                         TextChanged="TrailSearchBox_TextChanged" KeyDown="TrailSearchBox_KeyDown" LostFocus="TrailSearchBox_LostFocus"
+                         AutomationProperties.Name="Buscar nas farejadas" />
+                <Button x:Name="TrailSearchButton" Grid.Column="1" Style="{StaticResource DogIconButton}" Click="TrailSearch_Click"
+                        ToolTipService.ToolTip="Buscar nas farejadas (Ctrl+Shift+F)" AutomationProperties.Name="Buscar nas farejadas">
+                    <FontIcon Glyph="&#xE721;" FontSize="13" />
+                </Button>
+                <Button Grid.Column="2" Style="{StaticResource DogIconButton}" Click="NewTrailhead_Click"
                         ToolTipService.ToolTip="Nova farejada (Ctrl+Shift+N)" AutomationProperties.Name="Nova farejada">
                     <FontIcon Glyph="&#xE710;" FontSize="13" />
                 </Button>
             </Grid>
+
+            <!-- Search results take the tree's place while there is a query. -->
+            <ListView x:Name="TrailSearchResults" Grid.Row="2" Visibility="Collapsed"
+                      SelectionMode="Single" IsItemClickEnabled="True" ItemClick="TrailSearchResults_ItemClick"
+                      ItemsSource="{x:Bind SearchResults}">
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SearchResultViewModel">
+                        <StackPanel Padding="0,6" Spacing="1" Opacity="{x:Bind Opacity}">
+                            <TextBlock Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource DogTextBrush}" />
+                            <TextBlock Text="{x:Bind Detail}" TextTrimming="CharacterEllipsis" FontSize="11" Foreground="{StaticResource DogMutedBrush}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+            <TextBlock x:Name="TrailSearchEmpty" Grid.Row="2" Visibility="Collapsed" Margin="8,4,0,0"
+                       Text="Nada encontrado." Foreground="{StaticResource DogMutedBrush}" />
 
             <TreeView
                 x:Name="Tree"
@@ -88,14 +136,23 @@
                             HorizontalContentAlignment="Stretch"
                             ToolTipService.ToolTip="{x:Bind Title, Mode=OneWay}">
                             <!-- A Grid, not a StackPanel, so long titles trim at whatever width the sidebar has. -->
-                            <Grid ColumnSpacing="8">
+                            <!-- Middle-click closes the row; so does the round button that shows on hover. -->
+                            <Grid ColumnSpacing="8" Background="Transparent"
+                                  PointerPressed="Row_PointerPressed" PointerEntered="Row_PointerEntered" PointerExited="Row_PointerExited">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <Image Width="16" Height="16" Source="{x:Bind Favicon, Mode=OneWay}" Visibility="{x:Bind FaviconVisibility, Mode=OneWay}" />
                                 <TextBlock Width="16" Text="{x:Bind Glyph, Mode=OneWay}" Visibility="{x:Bind GlyphVisibility, Mode=OneWay}" TextAlignment="Center" />
-                                <TextBlock Grid.Column="1" Text="{x:Bind Title, Mode=OneWay}" FontWeight="{x:Bind Weight, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1" Text="{x:Bind Title, Mode=OneWay}" FontWeight="{x:Bind Weight, Mode=OneWay}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                <Button Grid.Column="2" Width="18" Height="18" Padding="0" CornerRadius="9" Margin="0,0,2,0"
+                                        Background="Transparent" BorderThickness="0" Opacity="0"
+                                        Foreground="{StaticResource DogMutedBrush}" Click="RowClose_Click"
+                                        ToolTipService.ToolTip="Fechar (clique com a rodinha também fecha)" AutomationProperties.Name="Fechar">
+                                    <FontIcon Glyph="&#xE711;" FontSize="9" />
+                                </Button>
                             </Grid>
                         </TreeViewItem>
                     </DataTemplate>
@@ -161,6 +218,7 @@
                             <MenuFlyoutItem Text="Importar favoritos do Chrome, Edge…" Click="ImportBookmarks_Click" />
                             <MenuFlyoutItem Text="Importar farejada (Markdown da área de transferência)" Click="ImportMarkdown_Click" />
                             <MenuFlyoutSeparator />
+                            <MenuFlyoutItem Text="Atalhos de teclado" Click="Shortcuts_Click" />
                             <MenuFlyoutItem Text="Sobre o Dog Browser" Click="About_Click" />
                         </MenuFlyout>
                     </Button.Flyout>

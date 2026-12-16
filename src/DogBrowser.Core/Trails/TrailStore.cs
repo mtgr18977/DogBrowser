@@ -117,6 +117,44 @@ public sealed class TrailStore
         }
     }
 
+    /// <summary>Every open page, in the order the sidebar shows them (depth first, siblings by order).</summary>
+    public IReadOnlyList<TrailNode> OpenPagesInTreeOrder()
+    {
+        var result = new List<TrailNode>();
+        void Walk(long? parentId)
+        {
+            foreach (var child in GetChildren(parentId))
+            {
+                if (child.Kind == NodeKind.Page)
+                    result.Add(child);
+                Walk(child.Id);
+            }
+        }
+        Walk(null);
+        return result;
+    }
+
+    /// <summary>
+    /// The open page before or after <paramref name="id"/> in sidebar order, wrapping around
+    /// (Ctrl+Tab and Ctrl+Shift+Tab). Null when there is no other open page.
+    /// </summary>
+    public TrailNode? NextOpenPage(long? id, bool backwards = false)
+    {
+        var pages = OpenPagesInTreeOrder();
+        if (pages.Count == 0)
+            return null;
+        var i = id is { } current ? pages.ToList().FindIndex(p => p.Id == current) : -1;
+        if (i < 0)
+            return backwards ? pages[^1] : pages[0];
+        if (pages.Count == 1)
+            return null;
+        return pages[(i + (backwards ? pages.Count - 1 : 1)) % pages.Count];
+    }
+
+    /// <summary>The page this page was opened from (its parent), when the parent is an open page.</summary>
+    public TrailNode? ParentPage(long id) =>
+        Get(id)?.ParentId is { } pid && Get(pid) is { Kind: NodeKind.Page, IsOpen: true } parent ? parent : null;
+
     /// <summary>The trailhead a node belongs to (itself if it is one), or null.</summary>
     public TrailNode? GetTrailheadOf(long id)
     {

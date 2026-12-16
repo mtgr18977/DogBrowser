@@ -114,6 +114,8 @@ public sealed partial class MainWindow : Window, IPageHost
     /// <summary>Top level of the tree (trailheads and folders).</summary>
     public ObservableCollection<TrailNodeViewModel> Roots { get; } = new();
 
+    public ObservableCollection<SearchResultViewModel> SearchResults { get; } = new();
+
     private TrailNode? Current => _currentId is { } id ? _s.Trails.Get(id) : null;
     private PageView? CurrentPage => _currentId is { } id ? _pages.GetValueOrDefault(id) : null;
 
@@ -624,7 +626,38 @@ public sealed partial class MainWindow : Window, IPageHost
         Add(VirtualKey.R, VirtualKeyModifiers.Control, "reload");
         Add(VirtualKey.Left, VirtualKeyModifiers.Menu, "back");
         Add(VirtualKey.Right, VirtualKeyModifiers.Menu, "forward");
+        Add(VirtualKey.Up, VirtualKeyModifiers.Menu, "parent-page");
+        Add(VirtualKey.F, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, "search-trails");
+        Add(VirtualKey.Tab, VirtualKeyModifiers.Control, "next-page");
+        Add(VirtualKey.Tab, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, "previous-page");
+        Add(VirtualKey.PageDown, VirtualKeyModifiers.Control, "next-page");
+        Add(VirtualKey.PageUp, VirtualKeyModifiers.Control, "previous-page");
+        Add(VirtualKey.F1, VirtualKeyModifiers.None, "shortcuts");
     }
+
+    /// <summary>Every shortcut, for the "Atalhos de teclado" dialog. Keep in step with RegisterShortcuts and page-script.js.</summary>
+    private static readonly (string Keys, string What)[] ShortcutList =
+    [
+        ("Ctrl+L  ou  Ctrl+T", "Endereço ou busca"),
+        ("Enter / Shift+Enter", "Abrir como página nova / na página atual"),
+        ("Ctrl+Shift+F", "Buscar nas farejadas"),
+        ("Ctrl+Tab  /  Ctrl+Shift+Tab", "Próxima / anterior página aberta"),
+        ("Ctrl+PgDn  /  Ctrl+PgUp", "Próxima / anterior página aberta"),
+        ("Alt+←  /  Alt+→", "Voltar / avançar"),
+        ("Alt+↑", "Ir para a página de onde esta veio"),
+        ("F5  ou  Ctrl+R", "Recarregar"),
+        ("Ctrl+W  ou  clique com a rodinha", "Fechar a página"),
+        ("Ctrl+Shift+T", "Reabrir a última fechada"),
+        ("Ctrl+Shift+N", "Nova farejada"),
+        ("Ctrl+Shift+B", "Mostrar ou esconder a barra lateral"),
+        ("Delete  /  F2", "Na árvore: fechar / renomear"),
+        ("Ctrl+F", "Procurar na página"),
+        ("Ctrl+  +  /  −  /  0", "Zoom"),
+        ("Ctrl+clique", "Abrir link em segundo plano"),
+        ("Shift+clique", "Abrir link ao lado"),
+        ("Alt+clique", "Duplicar"),
+        ("F1", "Esta lista"),
+    ];
 
     private void RunCommand(string command)
     {
@@ -662,7 +695,25 @@ public sealed partial class MainWindow : Window, IPageHost
                 CurrentPage?.Reload();
                 break;
             case "back":
-                CurrentPage?.GoBack();
+                GoBack();
+                break;
+            case "parent-page":
+                if (_currentId is { } child && _s.Trails.ParentPage(child) is { } parent)
+                    ShowNode(parent.Id);
+                break;
+            case "search-trails":
+                OpenTrailSearch();
+                break;
+            case "next-page":
+            case "previous-page":
+                if (_s.Trails.NextOpenPage(_currentId, backwards: command == "previous-page") is { } next)
+                {
+                    RevealInTree(next.Id);
+                    ShowNode(next.Id);
+                }
+                break;
+            case "shortcuts":
+                _ = ShowShortcutsAsync();
                 break;
             case "forward":
                 CurrentPage?.GoForward();
@@ -976,7 +1027,8 @@ public sealed partial class MainWindow : Window, IPageHost
             $"• {DogBrowser.Adblock.FilterLists.ScriptletsCredit}",
             "",
             "Atalhos: Ctrl+L endereço · Ctrl+W fechar · Ctrl+Shift+T reabrir · Ctrl+Shift+N nova farejada",
-            "Ctrl+clique abre em segundo plano · Shift+clique abre ao lado · Alt+clique duplica");
+            "Ctrl+clique abre em segundo plano · Shift+clique abre ao lado · Alt+clique duplica",
+            "F1 mostra todos os atalhos.");
         var dialog = new ContentDialog
         {
             XamlRoot = Content.XamlRoot,
@@ -1109,10 +1161,200 @@ public sealed partial class MainWindow : Window, IPageHost
         }
     }
 
+    // ---------------------------------------------------------------- back, reload, close
+
+    /// <summary>
+    /// Back goes through the page's own history first. Links open as new pages in the tree,
+    /// so a page often has none: then back goes to the page it was opened from.
+    /// </summary>
+    private void GoBack()
+    {
+        if (CurrentPage is { CanGoBack: true } page)
+            page.GoBack();
+        else if (_currentId is { } id && _s.Trails.ParentPage(id) is { } parent)
+            ShowNode(parent.Id);
+    }
+
+    private void UpdateNavButtons()
+    {
+        var id = _currentId;
+        BackButton.IsEnabled = CurrentPage is { CanGoBack: true } || (id is { } i && _s.Trails.ParentPage(i) is not null);
+        ReloadButton.IsEnabled = CurrentPage is not null;
+    }
+
+    private void Back_Click(object sender, RoutedEventArgs e) => GoBack();
+
+    private void Reload_Click(object sender, RoutedEventArgs e) => CurrentPage?.Reload();
+
+    private void Row_PointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: TrailNodeViewModel vm } row &&
+            e.GetCurrentPoint(row).Properties.IsMiddleButtonPressed)
+        {
+            e.Handled = true;
+            CloseNode(vm.Id);
+        }
+    }
+
+    private void Row_PointerEntered(object sender, PointerRoutedEventArgs e) => SetRowCloseOpacity(sender, 1);
+
+    private void Row_PointerExited(object sender, PointerRoutedEventArgs e) => SetRowCloseOpacity(sender, 0);
+
+    private static void SetRowCloseOpacity(object row, double opacity)
+    {
+        if (row is Grid grid && grid.Children.OfType<Button>().FirstOrDefault() is { } close)
+            close.Opacity = opacity;
+    }
+
+    private void RowClose_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: TrailNodeViewModel vm })
+            CloseNode(vm.Id);
+    }
+
+    // ---------------------------------------------------------------- search in the Farejadas
+
+    private void TrailSearch_Click(object sender, RoutedEventArgs e)
+    {
+        if (TrailSearchBox.Visibility == Visibility.Visible)
+            CloseTrailSearch();
+        else
+            OpenTrailSearch();
+    }
+
+    private void OpenTrailSearch()
+    {
+        if (SidebarColumn.Width.Value == 0)
+            ToggleSidebar();
+        TrailsHeader.Visibility = Visibility.Collapsed;
+        TrailSearchBox.Visibility = Visibility.Visible;
+        TrailSearchBox.Focus(FocusState.Keyboard);
+        TrailSearchBox.SelectAll();
+        RunTrailSearch();
+    }
+
+    private void CloseTrailSearch()
+    {
+        TrailSearchBox.Text = "";
+        TrailSearchBox.Visibility = Visibility.Collapsed;
+        TrailsHeader.Visibility = Visibility.Visible;
+        RunTrailSearch();
+    }
+
+    private void TrailSearchBox_TextChanged(object sender, TextChangedEventArgs e) => RunTrailSearch();
+
+    private void RunTrailSearch()
+    {
+        var query = TrailSearchBox.Text;
+        SearchResults.Clear();
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            TrailSearchResults.Visibility = Visibility.Collapsed;
+            TrailSearchEmpty.Visibility = Visibility.Collapsed;
+            Tree.Visibility = Visibility.Visible;
+            return;
+        }
+        foreach (var hit in TrailSearch.Search(_s.Trails, query))
+            SearchResults.Add(new SearchResultViewModel(hit));
+        Tree.Visibility = Visibility.Collapsed;
+        TrailSearchResults.Visibility = SearchResults.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        TrailSearchEmpty.Visibility = SearchResults.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (SearchResults.Count > 0)
+            TrailSearchResults.SelectedIndex = 0;
+    }
+
+    private void TrailSearchBox_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        var count = SearchResults.Count;
+        switch (e.Key)
+        {
+            case VirtualKey.Escape:
+                CloseTrailSearch();
+                CurrentPage?.View.Focus(FocusState.Programmatic);
+                e.Handled = true;
+                break;
+            case VirtualKey.Down when count > 0:
+                TrailSearchResults.SelectedIndex = Math.Min(TrailSearchResults.SelectedIndex + 1, count - 1);
+                TrailSearchResults.ScrollIntoView(TrailSearchResults.SelectedItem);
+                e.Handled = true;
+                break;
+            case VirtualKey.Up when count > 0:
+                TrailSearchResults.SelectedIndex = Math.Max(TrailSearchResults.SelectedIndex - 1, 0);
+                TrailSearchResults.ScrollIntoView(TrailSearchResults.SelectedItem);
+                e.Handled = true;
+                break;
+            case VirtualKey.Enter when TrailSearchResults.SelectedItem is SearchResultViewModel hit:
+                OpenSearchResult(hit);
+                e.Handled = true;
+                break;
+        }
+    }
+
+    private void TrailSearchBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        // Leave the results up while the person clicks one; close an empty search.
+        if (string.IsNullOrWhiteSpace(TrailSearchBox.Text))
+            CloseTrailSearch();
+    }
+
+    private void TrailSearchResults_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is SearchResultViewModel hit)
+            OpenSearchResult(hit);
+    }
+
+    private void OpenSearchResult(SearchResultViewModel hit)
+    {
+        CloseTrailSearch();
+        var id = hit.Id;
+        if (hit.IsClosed)
+            _s.Trails.Reopen(id);
+        if (_s.Trails.Get(id) is { Kind: not NodeKind.Page })
+        {
+            RevealInTree(id);
+            if (_vms.TryGetValue(id, out var vm))
+                vm.IsExpanded = true;
+            return;
+        }
+        RevealInTree(id);
+        ShowNode(id);
+    }
+
+    // ---------------------------------------------------------------- shortcuts dialog
+
+    private void Shortcuts_Click(object sender, RoutedEventArgs e) => _ = ShowShortcutsAsync();
+
+    private async Task ShowShortcutsAsync()
+    {
+        var grid = new Grid { ColumnSpacing = 24, RowSpacing = 8 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        for (var i = 0; i < ShortcutList.Length; i++)
+        {
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var keys = new TextBlock { Text = ShortcutList[i].Keys, FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Cascadia Mono, Consolas"), FontSize = 12 };
+            var what = new TextBlock { Text = ShortcutList[i].What, TextWrapping = TextWrapping.Wrap };
+            Grid.SetRow(keys, i);
+            Grid.SetRow(what, i);
+            Grid.SetColumn(what, 1);
+            grid.Children.Add(keys);
+            grid.Children.Add(what);
+        }
+        var dialog = new ContentDialog
+        {
+            XamlRoot = Content.XamlRoot,
+            Title = "Atalhos de teclado",
+            Content = new ScrollViewer { Content = grid, MaxHeight = 520 },
+            CloseButtonText = "Fechar",
+        };
+        await dialog.ShowAsync();
+    }
+
     // ---------------------------------------------------------------- state
 
     private void UpdateStatus()
     {
+        UpdateNavButtons();
         if (!_s.Adblock.Enabled)
         {
             BlockedText.Text = "Bloqueador desligado";

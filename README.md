@@ -18,11 +18,16 @@ Cada PR mesclado na `main` gera um [Release](https://github.com/mtgr18977/DogBro
 | Abrir link ao lado (side trail) | `Shift+clique` |
 | Abrir link em segundo plano | `Ctrl+clique` ou botão do meio |
 | Duplicar página já aberta | `Alt+clique` (sem isso, o Dog foca a página que já existe) |
-| Fechar página e as de baixo | `Ctrl+W`, ou `Del` na árvore |
+| Fechar página e as de baixo | `Ctrl+W`, `Del` na árvore, clique com a rodinha no item ou o botão redondo que aparece ao passar o mouse |
+| Voltar | Botão ← ou `Alt+←`. Sem histórico na página, vai para a página de onde ela veio (`Alt+↑`) |
+| Recarregar | Botão ↻, `F5` ou `Ctrl+R` |
+| Buscar nas farejadas | Lupa no cabeçalho ou `Ctrl+Shift+F`. Ignora acentos; `↑`/`↓` e `Enter` abrem; acha páginas fechadas também |
+| Próxima / anterior página | `Ctrl+Tab` / `Ctrl+Shift+Tab` (ou `Ctrl+PgDn` / `Ctrl+PgUp`), na ordem da árvore |
 | Desfazer fechamento | `Ctrl+Shift+T` (fica guardado por 30 dias) |
 | Nova farejada | `Ctrl+Shift+N` |
 | Esconder a barra lateral | `Ctrl+Shift+B` |
 | Renomear, emoji, copiar como Markdown, regras do site | Clique direito no item da árvore |
+| Todos os atalhos | `F1` ou Menu > Atalhos de teclado |
 
 Em web apps (Gmail, Fastmail, Claude, YouTube, Google Docs…) cliques comuns ficam na mesma página, como num app; `Ctrl+clique` ainda cria uma página nova. Isso é configurável por site no menu de contexto.
 
