@@ -17,6 +17,12 @@ public sealed record WindowState(int WindowId, IReadOnlySet<long> ExpandedNodeId
 public sealed partial class SqliteStore : ITrailRepository, IDisposable
 {
     private const int SchemaVersion = 3;
+
+    /// <summary>A setting was written (its key). Lets a linked .conf file follow changes.</summary>
+    public event Action<string>? SettingWritten;
+
+    /// <summary>A site rule was saved (its domain).</summary>
+    public event Action<string>? SiteRuleWritten;
     private readonly SqliteConnection _db;
 
     public SqliteStore(string path)
@@ -315,6 +321,7 @@ public sealed partial class SqliteStore : ITrailRepository, IDisposable
         cmd.Parameters.AddWithValue("$p", (int)rule.PopupPolicy);
         cmd.Parameters.AddWithValue("$u", rule.UpdatedAt == default ? DBNull.Value : rule.UpdatedAt.ToString("O"));
         cmd.ExecuteNonQuery();
+        SiteRuleWritten?.Invoke(rule.Domain);
     }
 
     // ---- settings ----
@@ -338,6 +345,7 @@ public sealed partial class SqliteStore : ITrailRepository, IDisposable
         cmd.Parameters.AddWithValue("$v", value);
         cmd.Parameters.AddWithValue("$u", (updatedAt ?? DateTimeOffset.UtcNow).ToString("O"));
         cmd.ExecuteNonQuery();
+        SettingWritten?.Invoke(key);
     }
 
     /// <summary>All settings with when they last changed, for sync.</summary>

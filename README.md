@@ -33,6 +33,29 @@ O app instalado procura versão nova uma vez por dia. Quando há, aparece um avi
 | Downloads | Seta no rodapé ou `Ctrl+J`. Abre sozinho quando um download começa: progresso, pausar, continuar, cancelar, abrir e mostrar na pasta. Os arquivos vão para a pasta Downloads |
 | Todos os atalhos | `F1` ou Menu > Atalhos de teclado |
 
+### Perfis
+
+Menu > **Perfil** cria perfis (Trabalho, Faculdade…). Cada um tem farejadas, histórico, downloads, configurações, logins e cookies próprios e abre na sua janela, então dá para usar dois ao mesmo tempo. O perfil padrão continua na pasta de sempre (`%LOCALAPPDATA%\DogBrowser\Default`); os outros ficam em `%LOCALAPPDATA%\DogBrowser\Profiles`. Com a sincronização ligada, cada perfil usa uma subpasta própria.
+
+### Arquivo de configurações (.conf)
+
+Menu > **Arquivo de configurações** exporta ou importa um `.conf` legível, em português, com tema, cor de destaque, Mica, largura da barra lateral, bloqueador, busca, atualizações e regras de sites. Não leva senhas, cookies nem páginas.
+
+```ini
+[aparencia]
+tema = escuro
+destaque = oceano
+mica = sim
+
+[barra_lateral]
+largura = 300
+
+[sites]
+mail.google.com = links_no_lugar
+```
+
+"Ligar este perfil a um .conf" mantém o arquivo em dia: o Dog lê o arquivo ao abrir, se ele mudou, e grava nele cada mudança. Com o arquivo no Google Drive, o mesmo visual vai para outro computador ou outro perfil. Linhas que o Dog não entende são ignoradas com um aviso.
+
 Em web apps (Gmail, Fastmail, Claude, YouTube, Google Docs…) cliques comuns ficam na mesma página, como num app; `Ctrl+clique` ainda cria uma página nova. Isso é configurável por site no menu de contexto.
 
 ## Arquitetura

@@ -30,6 +30,7 @@
             <StackPanel Orientation="Horizontal" Spacing="8" Padding="16,0,0,0" VerticalAlignment="Center">
                 <Image Source="Assets/DogBrowser.ico" Width="16" Height="16" />
                 <TextBlock Text="Dog Browser" FontWeight="SemiBold" Foreground="{StaticResource DogTextBrush}" />
+                <TextBlock x:Name="ProfileText" Foreground="{StaticResource DogMutedBrush}" Visibility="Collapsed" />
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <FontIcon x:Name="PageLockIcon" Glyph="&#xE72E;" FontSize="11" Foreground="{StaticResource DogMutedBrush}" Visibility="Collapsed" />
@@ -362,7 +363,16 @@
                 <Button Grid.Column="5" Style="{StaticResource DogIconButton}" ToolTipService.ToolTip="Menu" AutomationProperties.Name="Menu">
                     <FontIcon Glyph="&#xE712;" FontSize="14" />
                     <Button.Flyout>
-                        <MenuFlyout Placement="TopEdgeAlignedRight">
+                        <MenuFlyout Placement="TopEdgeAlignedRight" Opening="MainMenu_Opening">
+                            <MenuFlyoutSubItem x:Name="ProfilesMenu" Text="Perfis" />
+                            <MenuFlyoutSubItem Text="Arquivo de configurações (.conf)">
+                                <MenuFlyoutItem Text="Exportar…" Click="ExportConf_Click" />
+                                <MenuFlyoutItem Text="Importar…" Click="ImportConf_Click" />
+                                <MenuFlyoutSeparator />
+                                <MenuFlyoutItem x:Name="LinkConfItem" Text="Ligar este perfil a um .conf…" Click="LinkConf_Click" />
+                                <MenuFlyoutItem x:Name="UnlinkConfItem" Text="Desligar do .conf" Click="UnlinkConf_Click" />
+                            </MenuFlyoutSubItem>
+                            <MenuFlyoutSeparator />
                             <ToggleMenuFlyoutItem x:Name="AdblockToggle" Text="Bloqueador de anúncios" Click="AdblockToggle_Click" />
                             <MenuFlyoutItem Text="Atualizar listas de bloqueio" Click="UpdateLists_Click" />
                             <MenuFlyoutSeparator />
