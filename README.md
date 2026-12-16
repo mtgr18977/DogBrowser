@@ -2,7 +2,7 @@
 
 Um browser nativo para Windows sem abas: toda a navegação vive numa árvore de páginas na barra lateral, as **farejadas**. Cada link aberto vira uma página logo abaixo da página de onde veio, então o histórico é a própria forma da árvore. Bloqueio de anúncios nativo com EasyList, EasyPrivacy e as listas do uBlock Origin.
 
-> Status: MVP em construção. Veja o [plano de implementação](https://claude.ai/artifact/VaDYybm8vsGpyNQ3Q4XKjB).
+> Status: MVP em construção. Veja a [Wiki do projeto](docs/README.md) e o [plano de implementação](https://claude.ai/artifact/VaDYybm8vsGpyNQ3Q4XKjB).
 
 ## Baixar
 

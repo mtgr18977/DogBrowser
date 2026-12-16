@@ -1,0 +1,86 @@
+# Perfis e arquivo .conf
+
+## Perfis
+
+Menu > **Perfis** cria perfis como Trabalho, Faculdade ou Cliente X. Cada perfil tem os seus próprios:
+
+| Separado por perfil |
+|---|
+| Farejadas |
+| Histórico e downloads |
+| Configurações (tema, bloqueador, busca…) |
+| Logins, cookies e senhas |
+| Pasta de sincronização |
+
+Cada perfil abre **na sua janela**, num processo próprio, então dá para usar dois ao mesmo tempo. No menu, o perfil atual aparece marcado; os outros abrem com um clique.
+
+| Perfil | Onde ficam os dados |
+|---|---|
+| Padrão | `%LOCALAPPDATA%\DogBrowser\Default` (a pasta de sempre, então nada muda para quem já usava o Dog) |
+| Outros | `%LOCALAPPDATA%\DogBrowser\Profiles\<id>` |
+| Lista de perfis | `%LOCALAPPDATA%\DogBrowser\profiles.json` |
+
+**Apagar um perfil** remove as farejadas, o histórico, os logins e os cookies dele neste computador. Não dá para desfazer. Os arquivos baixados e o `.conf` ligado a ele ficam.
+
+Para abrir um perfil direto por um atalho do Windows: `DogBrowser.exe --profile <id>`.
+
+## Arquivo de configurações (.conf)
+
+Menu > **Arquivo de configurações (.conf)** exporta ou importa um arquivo de texto legível, em português. Ele leva o visual e o comportamento, mas **não leva** senhas, cookies nem páginas.
+
+```ini
+[aparencia]
+tema = escuro
+destaque = oceano
+mica = sim
+sites_seguem_tema = sim
+
+[barra_lateral]
+largura = 300
+
+[bloqueador]
+ligado = sim
+
+[busca]
+modelo = https://duckduckgo.com/?q={0}
+
+[atualizacoes]
+procurar_ao_abrir = sim
+
+[sites]
+mail.google.com = links_no_lugar
+exemplo.com.br = bloqueador_pausado, popups_como_pagina
+```
+
+### Todas as opções
+
+| Seção | Chave | Valores |
+|---|---|---|
+| `[aparencia]` | `tema` | `sistema`, `claro` ou `escuro` |
+| `[aparencia]` | `destaque` | `caramelo`, `oceano`, `floresta`, `lavanda`, `cereja` ou `grafite` |
+| `[aparencia]` | `mica` | `sim` ou `não` (fundo translúcido do Windows 11) |
+| `[aparencia]` | `sites_seguem_tema` | `sim` ou `não` |
+| `[barra_lateral]` | `largura` | De 200 a 640 (pixels) |
+| `[bloqueador]` | `ligado` | `sim` ou `não` |
+| `[busca]` | `modelo` | Endereço de busca; `{0}` é o que você digitou |
+| `[atualizacoes]` | `procurar_ao_abrir` | `sim` ou `não` |
+| `[sites]` | *domínio* | Uma ou mais opções separadas por vírgula (abaixo) |
+
+| Opção de site | Efeito |
+|---|---|
+| `links_no_lugar` | Cliques comuns ficam na mesma página |
+| `bloqueador_pausado` | Bloqueador desligado neste site |
+| `popups_como_pagina` | Toda janela nova entra na árvore |
+| `popups_sempre` | Toda janela nova abre como popup |
+| `padrao` | Sem regra especial |
+
+O Dog é tolerante com a escrita: aceita `sim`/`não`, `s`/`n`, `ligado`/`desligado`, `true`/`false` e `1`/`0`; ignora acentos e maiúsculas; e "Barra lateral" vale o mesmo que `barra_lateral`. Linhas que ele não entende são ignoradas com um aviso. A busca padrão é o [DuckDuckGo](https://duckduckgo.com).
+
+### Ligar um perfil a um .conf
+
+"Ligar este perfil a um .conf…" mantém o arquivo sempre em dia:
+
+- ao abrir, o Dog lê o arquivo, se ele mudou desde a última vez;
+- cada mudança de tema, barra lateral, bloqueador, busca ou regra de site é gravada no arquivo.
+
+Com o arquivo numa pasta do Google Drive, o mesmo visual vai para outro computador ou outro perfil. "Desligar do .conf" desfaz a ligação. O código está em [`DogConfig.cs`](../src/DogBrowser.Core/Config/DogConfig.cs).
