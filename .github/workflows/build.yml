@@ -212,11 +212,114 @@ jobs:
           path: ${{ runner.temp }}/screenshots
           if-no-files-found: warn
 
+  mac:
+    name: macOS app (universal)
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      # Optional Apple Developer signing. Without these secrets the app is signed ad hoc.
+      HAS_SIGNING: ${{ secrets.MACOS_CERTIFICATE_P12 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: |
+          sw_vers
+          swift --version
+      - name: Download real filter lists for the WebKit compile test
+        run: |
+          mkdir -p lists
+          curl -fsSL -o lists/easylist.txt https://easylist.to/easylist/easylist.txt
+          curl -fsSL -o lists/easyprivacy.txt https://easylist.to/easylist/easyprivacy.txt
+      - name: Tests (core, sync with Windows files, ad-block rules compiled by WebKit)
+        working-directory: mac
+        env:
+          DOG_LISTS_DIR: ${{ github.workspace }}/lists
+          DOG_BENCH_OUT: ${{ github.workspace }}/mac-bench.txt
+        run: |
+          swift test
+          echo "### Content blocker (real lists, compiled by WebKit)" >> "$GITHUB_STEP_SUMMARY"
+          cat "$GITHUB_WORKSPACE/mac-bench.txt" >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Import the signing certificate
+        if: env.HAS_SIGNING == 'true'
+        env:
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/sign.keychain-db"
+          echo "$MACOS_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p ci "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p ci "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -P "$MACOS_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple: -k ci "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+      - name: Build Dog Browser.app (Apple silicon + Intel)
+        working-directory: mac
+        env:
+          MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+        run: scripts/build-app.sh "0.1.${{ github.run_number }}" "${{ github.run_number }}"
+      - name: Smoke test (launch the real app, load a page, follow a link into the tree)
+        working-directory: mac
+        run: |
+          out="$RUNNER_TEMP/smoke.txt"
+          "dist/Dog Browser.app/Contents/MacOS/DogBrowser" --smoke-test "$out" &
+          pid=$!
+          for i in $(seq 1 150); do
+            kill -0 $pid 2>/dev/null || break
+            sleep 1
+          done
+          if kill -0 $pid 2>/dev/null; then kill $pid; echo "The app did not finish the smoke test in 150 s"; exit 1; fi
+          test -f "$out" || { echo "The app exited without writing a result"; exit 1; }
+          cat "$out"
+          printf '### macOS smoke test\n```\n%s\n```\n' "$(cat "$out")" >> "$GITHUB_STEP_SUMMARY"
+          head -c 2 "$out" | grep -q ok
+      - name: Make the .dmg
+        working-directory: mac
+        env:
+          MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: scripts/make-dmg.sh "0.1.${{ github.run_number }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DogBrowser-macOS
+          path: mac/dist/*.dmg
+          if-no-files-found: error
+      - name: Screenshots of the real app
+        if: ${{ !cancelled() }}
+        working-directory: mac
+        run: |
+          out="$RUNNER_TEMP/mac-screenshots"
+          "dist/Dog Browser.app/Contents/MacOS/DogBrowser" --screenshots "$out" &
+          pid=$!
+          for i in $(seq 1 240); do
+            kill -0 $pid 2>/dev/null || break
+            sleep 1
+          done
+          kill $pid 2>/dev/null || true
+          cat "$out/notas.txt" 2>/dev/null || true
+          ls -l "$out" || true
+          # Also in the log as base64, for readers that cannot download artifacts.
+          for f in "$out"/*.png; do
+            [ -f "$f" ] || continue
+            echo "BEGIN-PNG $(basename "$f")"
+            base64 -i "$f"
+            echo "END-PNG $(basename "$f")"
+          done
+      - name: Upload screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: DogBrowser-macOS-screenshots
+          path: ${{ runner.temp }}/mac-screenshots
+          if-no-files-found: warn
+
   release:
     name: GitHub Release
     # Every PR merged into main lands as a push to main: publish what CI built.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [core, app]
+    needs: [core, app, mac]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -230,6 +333,10 @@ jobs:
           pattern: DogBrowser-Setup-*
           path: dist
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: DogBrowser-macOS
+          path: dist
       - name: Zip each build
         run: |
           mkdir -p dist
@@ -243,7 +350,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="v0.1.${{ github.run_number }}"
-          gh release create "$tag" dist/*.exe dist/*.zip \
+          gh release create "$tag" dist/*.exe dist/*.zip dist/*.dmg \
             --repo "${{ github.repository }}" \
             --target "${{ github.sha }}" \
             --title "Dog Browser $tag" \
