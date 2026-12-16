@@ -21,6 +21,7 @@
 | `Delete` / `F2` (na árvore) | Fechar / renomear |
 | `Ctrl+H` | Histórico |
 | `Ctrl+J` | Downloads |
+| `F9` | [Modo de leitura](modo-de-leitura.md) (`Esc` ou `F9` de novo para sair) |
 | `Ctrl+F` | Procurar na página |
 | `Ctrl++` / `Ctrl+-` / `Ctrl+0` | Zoom |
 | `F1` | Lista de atalhos |

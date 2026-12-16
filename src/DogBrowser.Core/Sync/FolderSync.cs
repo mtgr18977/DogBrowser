@@ -25,7 +25,7 @@ public sealed class FolderSync
     public static readonly IReadOnlySet<string> SyncedSettingKeys = new HashSet<string> { "adblock.enabled", "search.template" };
 
     /// <summary>Settings under these prefixes also sync (theme, accent color...).</summary>
-    public static readonly IReadOnlyList<string> SyncedSettingPrefixes = ["appearance."];
+    public static readonly IReadOnlyList<string> SyncedSettingPrefixes = ["appearance.", "reader."];
 
     public static bool IsSyncedSetting(string key) =>
         SyncedSettingKeys.Contains(key) || SyncedSettingPrefixes.Any(p => key.StartsWith(p, StringComparison.Ordinal));

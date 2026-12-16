@@ -30,6 +30,10 @@
   <ItemGroup>
     <Content Include="Assets\DogBrowser.ico" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="Browser\page-script.js" LogicalName="DogBrowser.page-script.js" />
+    <!-- Reading mode: Mozilla Readability 0.6.0 (Apache-2.0, see Browser\Reader\LICENSE-Readability.md) and our overlay. -->
+    <EmbeddedResource Include="Browser\Reader\Readability.js" LogicalName="DogBrowser.Readability.js" />
+    <EmbeddedResource Include="Browser\Reader\Readability-readerable.js" LogicalName="DogBrowser.Readability-readerable.js" />
+    <EmbeddedResource Include="Browser\Reader\reader.js" LogicalName="DogBrowser.reader.js" />
     <!-- Screenshot mode only: re-parsed with XamlReader to pinpoint a XAML error (line and column). -->
     <EmbeddedResource Include="MainWindow.xaml" LogicalName="DogBrowser.MainWindow.xaml" />
     <!-- Built by tools/build-scriptlets.mjs in CI; optional for local builds. -->

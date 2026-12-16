@@ -10,6 +10,7 @@ O código é aberto, sob a [licença MIT](../LICENSE).
 |---|---|
 | [Como funcionam as farejadas](farejadas.md) | A árvore, para onde vai cada link, web apps, popups de login, busca, fechar e reabrir |
 | [Atalhos de teclado e mouse](atalhos.md) | Todos os atalhos |
+| [Modo de leitura](modo-de-leitura.md) | Só o texto do artigo, com tema, fonte, tamanho e largura (`F9`) |
 | [Bloqueador de anúncios](bloqueador.md) | adblock-rust, listas usadas, anúncios do YouTube, regras por site |
 | [Aparência e temas](temas.md) | Claro, escuro, cores de destaque, Mica, sites que seguem o tema |
 | [Sincronização entre computadores](sincronizacao.md) | Como a pasta do Google Drive leva farejadas e configurações para outro PC |

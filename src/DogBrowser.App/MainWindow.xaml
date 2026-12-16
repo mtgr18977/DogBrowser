@@ -50,9 +50,10 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <!-- Back and reload next to the address: the only page controls, kept small. -->
+            <!-- Back, reload and reading mode next to the address: the only page controls, kept small. -->
             <Grid Grid.Row="0" ColumnSpacing="2">
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -66,9 +67,13 @@
                         ToolTipService.ToolTip="Recarregar (F5 ou Ctrl+R)" AutomationProperties.Name="Recarregar">
                     <FontIcon Glyph="&#xE72C;" FontSize="13" />
                 </Button>
+                <Button x:Name="ReaderButton" Grid.Column="2" Style="{StaticResource DogIconButton}" Click="Reader_Click" IsEnabled="False"
+                        ToolTipService.ToolTip="Modo de leitura (F9)" AutomationProperties.Name="Modo de leitura">
+                    <FontIcon x:Name="ReaderIcon" Glyph="&#xE736;" FontSize="13" />
+                </Button>
                 <AutoSuggestBox
                     x:Name="CommandBox"
-                    Grid.Column="2"
+                    Grid.Column="3"
                     Margin="4,0,0,0"
                     PlaceholderText="Endereço ou busca"
                     QueryIcon="Find"
