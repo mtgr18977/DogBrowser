@@ -87,7 +87,7 @@ final class BrowserModel: ObservableObject {
     }
 
     /// Where profiles live: ~/Library/Application Support/DogBrowser.
-    static var defaultDataDir: URL {
+    nonisolated static var defaultDataDir: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("DogBrowser")
     }
 

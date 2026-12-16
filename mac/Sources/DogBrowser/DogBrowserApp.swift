@@ -40,7 +40,8 @@ struct DogBrowserApp: App {
 
     init() {
         do {
-            _model = StateObject(wrappedValue: try BrowserModel(dataDir: LaunchOptions.dataDir))
+            let model = try BrowserModel(dataDir: LaunchOptions.dataDir)
+            _model = StateObject(wrappedValue: model)
         } catch {
             let alert = NSAlert()
             alert.messageText = "O Dog Browser não conseguiu abrir o perfil"
