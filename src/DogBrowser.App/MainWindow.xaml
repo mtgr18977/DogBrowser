@@ -76,7 +76,7 @@
                     ToolTipService.ToolTip="Ctrl+L. Enter abre uma nova página na farejada; Shift+Enter abre na página atual." />
             </Grid>
 
-            <Grid Grid.Row="1" Padding="8,0,0,0" ColumnSpacing="2">
+            <Grid x:Name="TrailsHeaderRow" Grid.Row="1" Padding="8,0,0,0" ColumnSpacing="2">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
@@ -114,6 +114,67 @@
             </ListView>
             <TextBlock x:Name="TrailSearchEmpty" Grid.Row="2" Visibility="Collapsed" Margin="8,4,0,0"
                        Text="Nada encontrado." Foreground="{StaticResource DogMutedBrush}" />
+
+            <!-- History (Ctrl+H) takes the place of the Farejadas header and tree while open. -->
+            <Grid x:Name="HistoryPanel" Grid.Row="1" Grid.RowSpan="2" Visibility="Collapsed" RowSpacing="8">
+                <Grid.Resources>
+                    <CollectionViewSource x:Name="HistorySource" IsSourceGrouped="True" />
+                </Grid.Resources>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Grid Padding="8,0,0,0" ColumnSpacing="2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="HISTÓRICO" FontSize="11" FontWeight="SemiBold" CharacterSpacing="60"
+                               Foreground="{StaticResource DogMutedBrush}" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Style="{StaticResource DogIconButton}" ToolTipService.ToolTip="Limpar histórico" AutomationProperties.Name="Limpar histórico">
+                        <FontIcon Glyph="&#xE74D;" FontSize="13" />
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuFlyoutItem Text="Limpar a última hora" Tag="hour" Click="ClearHistory_Click" />
+                                <MenuFlyoutItem Text="Limpar hoje" Tag="today" Click="ClearHistory_Click" />
+                                <MenuFlyoutItem Text="Limpar tudo" Tag="all" Click="ClearHistory_Click" />
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+                    <Button Grid.Column="2" Style="{StaticResource DogIconButton}" Click="CloseHistory_Click"
+                            ToolTipService.ToolTip="Voltar às farejadas (Esc)" AutomationProperties.Name="Fechar histórico">
+                        <FontIcon Glyph="&#xE711;" FontSize="12" />
+                    </Button>
+                </Grid>
+                <TextBox x:Name="HistorySearchBox" Grid.Row="1" PlaceholderText="Buscar no histórico"
+                         TextChanged="HistorySearchBox_TextChanged" KeyDown="HistorySearchBox_KeyDown"
+                         AutomationProperties.Name="Buscar no histórico" />
+                <ListView x:Name="HistoryList" Grid.Row="2" SelectionMode="Single" IsItemClickEnabled="True"
+                          ItemClick="HistoryList_ItemClick" KeyDown="HistoryList_KeyDown">
+                    <ListView.GroupStyle>
+                        <GroupStyle>
+                            <GroupStyle.HeaderTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Key}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource DogMutedBrush}" />
+                                </DataTemplate>
+                            </GroupStyle.HeaderTemplate>
+                        </GroupStyle>
+                    </ListView.GroupStyle>
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="vm:HistoryItemViewModel">
+                            <StackPanel Padding="0,5" Spacing="1" Background="Transparent" RightTapped="HistoryItem_RightTapped"
+                                        ToolTipService.ToolTip="{x:Bind Url}">
+                                <TextBlock Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource DogTextBrush}" />
+                                <TextBlock Text="{x:Bind Detail}" TextTrimming="CharacterEllipsis" FontSize="11" Foreground="{StaticResource DogMutedBrush}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+                <TextBlock x:Name="HistoryEmpty" Grid.Row="2" Visibility="Collapsed" Margin="8,4,0,0"
+                           Text="Nada no histórico." Foreground="{StaticResource DogMutedBrush}" />
+            </Grid>
 
             <TreeView
                 x:Name="Tree"
@@ -174,7 +235,89 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
+                <Button x:Name="HistoryButton" Grid.Column="2" Style="{StaticResource DogIconButton}" Click="HistoryButton_Click"
+                        ToolTipService.ToolTip="Histórico (Ctrl+H)" AutomationProperties.Name="Histórico">
+                    <FontIcon Glyph="&#xE81C;" FontSize="14" />
+                </Button>
+                <Button x:Name="DownloadsButton" Grid.Column="3" Style="{StaticResource DogIconButton}"
+                        ToolTipService.ToolTip="Downloads (Ctrl+J)" AutomationProperties.Name="Downloads">
+                    <Grid>
+                        <FontIcon Glyph="&#xE896;" FontSize="14" />
+                        <Ellipse x:Name="DownloadsDot" Width="6" Height="6" Fill="{StaticResource DogAccentBrush}"
+                                 HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-2,-4,0" Visibility="Collapsed" />
+                    </Grid>
+                    <Button.Flyout>
+                        <Flyout x:Name="DownloadsFlyout" Placement="TopEdgeAlignedLeft">
+                            <Grid Width="340" RowSpacing="8">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Grid ColumnSpacing="2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Downloads" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    <Button Grid.Column="1" Style="{StaticResource DogIconButton}" Click="OpenDownloadsFolder_Click"
+                                            ToolTipService.ToolTip="Abrir a pasta Downloads" AutomationProperties.Name="Abrir a pasta Downloads">
+                                        <FontIcon Glyph="&#xE838;" FontSize="14" />
+                                    </Button>
+                                    <Button Grid.Column="2" Style="{StaticResource DogIconButton}" Click="ClearDownloads_Click"
+                                            ToolTipService.ToolTip="Limpar a lista (os arquivos ficam)" AutomationProperties.Name="Limpar a lista">
+                                        <FontIcon Glyph="&#xE74D;" FontSize="14" />
+                                    </Button>
+                                </Grid>
+                                <ListView x:Name="DownloadsList" Grid.Row="1" MaxHeight="420" SelectionMode="None"
+                                          IsItemClickEnabled="True" ItemClick="DownloadsList_ItemClick">
+                                    <ListView.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:DownloadItemViewModel">
+                                            <Grid Padding="0,6" ColumnSpacing="4" Opacity="{x:Bind Opacity, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind Path, Mode=OneWay}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Spacing="3" VerticalAlignment="Center">
+                                                    <TextBlock Text="{x:Bind FileName, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+                                                    <ProgressBar Value="{x:Bind Progress, Mode=OneWay}" IsIndeterminate="{x:Bind IsIndeterminate, Mode=OneWay}"
+                                                                 ShowPaused="{x:Bind IsPaused, Mode=OneWay}" Visibility="{x:Bind ProgressVisibility, Mode=OneWay}" />
+                                                    <TextBlock Text="{x:Bind Status, Mode=OneWay}" FontSize="11" Foreground="{StaticResource DogMutedBrush}" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Button Style="{StaticResource DogIconButton}" Click="DownloadPause_Click" Visibility="{x:Bind PauseVisibility, Mode=OneWay}"
+                                                            ToolTipService.ToolTip="Pausar" AutomationProperties.Name="Pausar">
+                                                        <FontIcon Glyph="&#xE769;" FontSize="12" />
+                                                    </Button>
+                                                    <Button Style="{StaticResource DogIconButton}" Click="DownloadResume_Click" Visibility="{x:Bind ResumeVisibility, Mode=OneWay}"
+                                                            ToolTipService.ToolTip="Continuar" AutomationProperties.Name="Continuar">
+                                                        <FontIcon Glyph="&#xE768;" FontSize="12" />
+                                                    </Button>
+                                                    <Button Style="{StaticResource DogIconButton}" Click="DownloadCancel_Click" Visibility="{x:Bind CancelVisibility, Mode=OneWay}"
+                                                            ToolTipService.ToolTip="Cancelar" AutomationProperties.Name="Cancelar">
+                                                        <FontIcon Glyph="&#xE711;" FontSize="12" />
+                                                    </Button>
+                                                    <Button Style="{StaticResource DogIconButton}" Click="DownloadFolder_Click" Visibility="{x:Bind FolderVisibility, Mode=OneWay}"
+                                                            ToolTipService.ToolTip="Mostrar na pasta" AutomationProperties.Name="Mostrar na pasta">
+                                                        <FontIcon Glyph="&#xED25;" FontSize="12" />
+                                                    </Button>
+                                                    <Button Style="{StaticResource DogIconButton}" Click="DownloadRemove_Click" Visibility="{x:Bind RemoveVisibility, Mode=OneWay}"
+                                                            ToolTipService.ToolTip="Tirar da lista (o arquivo fica)" AutomationProperties.Name="Tirar da lista">
+                                                        <FontIcon Glyph="&#xE894;" FontSize="12" />
+                                                    </Button>
+                                                </StackPanel>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListView.ItemTemplate>
+                                </ListView>
+                                <TextBlock x:Name="DownloadsEmpty" Grid.Row="1" Text="Nenhum download ainda." Foreground="{StaticResource DogMutedBrush}" />
+                            </Grid>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
                 <Button Grid.Column="0" Style="{StaticResource DogIconButton}" Click="Reopen_Click"
                         ToolTipService.ToolTip="Reabrir o que foi fechado (Ctrl+Shift+T)" AutomationProperties.Name="Reabrir">
                     <FontIcon Glyph="&#xE7A7;" FontSize="14" />
@@ -183,7 +326,7 @@
                     <FontIcon Glyph="&#xEA18;" FontSize="13" Foreground="{StaticResource DogAccentBrush}" />
                     <TextBlock x:Name="BlockedText" FontSize="12" Foreground="{StaticResource DogMutedBrush}" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
-                <Button x:Name="AppearanceButton" Grid.Column="2" Style="{StaticResource DogIconButton}"
+                <Button x:Name="AppearanceButton" Grid.Column="4" Style="{StaticResource DogIconButton}"
                         ToolTipService.ToolTip="Aparência" AutomationProperties.Name="Aparência">
                     <FontIcon Glyph="&#xE790;" FontSize="14" />
                     <Button.Flyout>
@@ -216,7 +359,7 @@
                         </Flyout>
                     </Button.Flyout>
                 </Button>
-                <Button Grid.Column="3" Style="{StaticResource DogIconButton}" ToolTipService.ToolTip="Menu" AutomationProperties.Name="Menu">
+                <Button Grid.Column="5" Style="{StaticResource DogIconButton}" ToolTipService.ToolTip="Menu" AutomationProperties.Name="Menu">
                     <FontIcon Glyph="&#xE712;" FontSize="14" />
                     <Button.Flyout>
                         <MenuFlyout Placement="TopEdgeAlignedRight">

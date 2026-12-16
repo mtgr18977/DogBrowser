@@ -14,9 +14,9 @@ public sealed record WindowState(int WindowId, IReadOnlySet<long> ExpandedNodeId
 /// SQLite storage for the tree, per-window state and site rules. One file per
 /// profile, WAL mode, every change written right away.
 /// </summary>
-public sealed class SqliteStore : ITrailRepository, IDisposable
+public sealed partial class SqliteStore : ITrailRepository, IDisposable
 {
-    private const int SchemaVersion = 2;
+    private const int SchemaVersion = 3;
     private readonly SqliteConnection _db;
 
     public SqliteStore(string path)
@@ -83,6 +83,28 @@ public sealed class SqliteStore : ITrailRepository, IDisposable
                 CREATE TABLE IF NOT EXISTS tombstones (
                     uid TEXT PRIMARY KEY,
                     deleted_at TEXT NOT NULL
+                );
+                """);
+        if (version < 3)
+            Exec("""
+                CREATE TABLE IF NOT EXISTS history (
+                    id INTEGER PRIMARY KEY,
+                    url TEXT NOT NULL,
+                    title TEXT NOT NULL DEFAULT '',
+                    visited_at TEXT NOT NULL,
+                    visit_count INTEGER NOT NULL DEFAULT 1
+                );
+                CREATE INDEX IF NOT EXISTS ix_history_visited ON history(visited_at);
+                CREATE INDEX IF NOT EXISTS ix_history_url ON history(url);
+                CREATE TABLE IF NOT EXISTS downloads (
+                    id INTEGER PRIMARY KEY,
+                    url TEXT NOT NULL,
+                    path TEXT NOT NULL,
+                    total_bytes INTEGER NOT NULL DEFAULT 0,
+                    received_bytes INTEGER NOT NULL DEFAULT 0,
+                    state INTEGER NOT NULL,
+                    started_at TEXT NOT NULL,
+                    error TEXT NULL
                 );
                 """);
         Exec($"PRAGMA user_version = {SchemaVersion}");

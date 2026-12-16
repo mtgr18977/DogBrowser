@@ -29,6 +29,8 @@ O app instalado procura versão nova uma vez por dia. Quando há, aparece um avi
 | Nova farejada | `Ctrl+Shift+N` |
 | Esconder a barra lateral | `Ctrl+Shift+B` |
 | Renomear, emoji, copiar como Markdown, regras do site | Clique direito no item da árvore |
+| Histórico | Relógio no rodapé ou `Ctrl+H`. Agrupado por dia, busca sem acentos, clique direito para apagar; lixeira limpa a última hora, hoje ou tudo. Guardado por 90 dias, só neste computador |
+| Downloads | Seta no rodapé ou `Ctrl+J`. Abre sozinho quando um download começa: progresso, pausar, continuar, cancelar, abrir e mostrar na pasta. Os arquivos vão para a pasta Downloads |
 | Todos os atalhos | `F1` ou Menu > Atalhos de teclado |
 
 Em web apps (Gmail, Fastmail, Claude, YouTube, Google Docs…) cliques comuns ficam na mesma página, como num app; `Ctrl+clique` ainda cria uma página nova. Isso é configurável por site no menu de contexto.

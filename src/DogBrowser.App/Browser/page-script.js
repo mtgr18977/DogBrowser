@@ -130,6 +130,8 @@
             else if (ctrl && !e.shiftKey && k === 'pageup') command = 'previous-page';
             else if (e.altKey && !ctrl && k === 'arrowup') command = 'parent-page';
             else if (!ctrl && !e.altKey && !e.shiftKey && k === 'f1') command = 'shortcuts';
+            else if (ctrl && !e.shiftKey && !e.altKey && k === 'h') command = 'history';
+            else if (ctrl && !e.shiftKey && !e.altKey && k === 'j') command = 'downloads';
             if (command) {
                 e.preventDefault();
                 e.stopImmediatePropagation();

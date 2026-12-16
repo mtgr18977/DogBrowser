@@ -77,8 +77,19 @@ public sealed class PageView : IDisposable
         core.WebResourceRequested += OnWebResourceRequested;
         core.NavigationStarting += OnNavigationStarting;
         core.NavigationCompleted += OnNavigationCompleted;
-        core.SourceChanged += (_, _) => UpdateNode(url: core.Source);
-        core.DocumentTitleChanged += (_, _) => UpdateNode(title: core.DocumentTitle);
+        core.SourceChanged += (_, e) =>
+        {
+            UpdateNode(url: core.Source);
+            // Web apps (YouTube, Gmail) change page without a new document: still a visit.
+            if (!e.IsNewDocument && _services.DemoFolder is null)
+                _services.Db.AddVisit(core.Source, null, DateTimeOffset.UtcNow);
+        };
+        core.DocumentTitleChanged += (_, _) =>
+        {
+            UpdateNode(title: core.DocumentTitle);
+            _services.Db.SetHistoryTitle(core.Source, core.DocumentTitle);
+        };
+        _services.Downloads.Attach(core);
         core.FaviconChanged += (_, _) => UpdateNode(favicon: core.FaviconUri);
         core.WebMessageReceived += OnWebMessageReceived;
         core.NewWindowRequested += (_, e) => _host.OnNewWindowRequested(this, e);
@@ -157,6 +168,8 @@ public sealed class PageView : IDisposable
     {
         if (_services.Trails.Get(NodeId) is not null)
             _services.Trails.MarkVisited(NodeId);
+        if (e.IsSuccess && _services.DemoFolder is null)
+            _services.Db.AddVisit(sender.Source, sender.DocumentTitle, DateTimeOffset.UtcNow);
         if (_restoreScrollY > 0 && e.IsSuccess)
         {
             var y = _restoreScrollY;
