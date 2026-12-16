@@ -56,6 +56,18 @@ Um mesmo perfil pode ser usado nos dois sistemas: ligue a sincronização no Win
 | ⌥ + clique | Abrir de novo, mesmo que já esteja aberto |
 | Clique do meio na árvore | Fechar a página |
 
+## Vídeos do YouTube em H.264
+
+Em **Ajustes › Navegação › Vídeos** fica a opção **Vídeos do YouTube em H.264**, ligada por padrão. Com ela, o Dog Browser diz ao YouTube que o Mac não toca VP9 nem AV1, e o YouTube manda o vídeo em H.264, que todo Mac decodifica no hardware.
+
+| | H.264 (padrão) | VP9 / AV1 |
+|---|---|---|
+| Arrastar a barra do vídeo | imagem e som juntos | a imagem pode ficar parada no ponto antigo enquanto o som avança |
+| Qualidade máxima | 1080p | até 4K/8K |
+| Bateria | menor consumo | maior em Macs sem decodificação no hardware |
+
+Desligue a opção se quiser 4K. A mudança vale ao recarregar a página do YouTube (o Dog Browser recarrega sozinho se ela estiver na tela). Só afeta youtube.com e youtube-nocookie.com, inclusive vídeos do YouTube embutidos em outros sites. O Windows não precisa disso.
+
 ## Como o bloqueador funciona no Mac
 
 O WebKit não deixa o app olhar cada requisição, como o WebView2 deixa no Windows. Em vez disso, ele aceita uma lista de regras em JSON, compila uma vez e bloqueia sozinho, sem custo por página. O Dog baixa o EasyList e o EasyPrivacy, converte as regras que o WebKit entende (bloqueio de endereços, exceções `@@`, ocultar elementos com `##`) e deixa de fora as que ele não sabe fazer (expressões regulares, `$redirect`, `$csp`, scriptlets). O CI compila as listas reais no WebKit a cada build, porque uma única regra recusada derrubaria a lista inteira.

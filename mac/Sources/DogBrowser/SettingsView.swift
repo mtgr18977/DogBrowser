@@ -90,6 +90,11 @@ private struct BrowsingSettingsContent: View {
                 TextField("Modelo ({0} é o que você digitou)", text: $template)
                     .onSubmit { if template.contains("{0}") { model.searchTemplate = template } }
             }
+            Section("Vídeos") {
+                Toggle("Vídeos do YouTube em H.264", isOn: Binding(get: { model.youtubeH264 }, set: { model.youtubeH264 = $0 }))
+                Text("O Mac decodifica H.264 no hardware, e arrastar a barra do vídeo deixa imagem e som juntos. Com VP9 ou AV1 a imagem pode ficar parada enquanto o som avança. O YouTube manda H.264 até 1080p; desligue para ver em 4K.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Section("Bloqueador de anúncios") {
                 Toggle("Bloquear anúncios e rastreadores", isOn: Binding(get: { adblock.enabled }, set: { adblock.enabled = $0 }))
                 LabeledContent("Listas") {

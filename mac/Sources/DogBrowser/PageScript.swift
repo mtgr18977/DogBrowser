@@ -9,6 +9,51 @@ enum PageScript {
         return template.replacingOccurrences(of: "__DOG_LINKS_IN_PLACE__", with: domains)
     }
 
+    /// YouTube in H.264 ("vídeo do YouTube em H.264", on by default): the page is told that VP9
+    /// and AV1 do not play, so YouTube sends H.264, which every Mac decodes in hardware. With VP9
+    /// or AV1 in a WKWebView, dragging the progress bar to a part not yet loaded left the old
+    /// picture on screen while the sound jumped ahead. Like the h264ify extension. Runs in every
+    /// frame (embedded players too), only on YouTube's own hosts. Cost: YouTube stops at 1080p.
+    static let youtubeH264 = #"""
+    (() => {
+        'use strict';
+        const host = location.hostname;
+        const onYouTube = /(^|\.)(youtube\.com|youtube-nocookie\.com)$/i.test(host);
+        if (!onYouTube || window.__dogH264) return;
+        window.__dogH264 = true;
+        const blocked = /vp0?8|vp0?9|av0?1/i;
+        const wrap = (owner, name) => {
+            if (!owner || typeof owner[name] !== 'function') return;
+            const original = owner[name];
+            owner[name] = function (type) {
+                if (typeof type === 'string' && blocked.test(type)) return false;
+                return original.apply(this, arguments);
+            };
+        };
+        wrap(window.MediaSource, 'isTypeSupported');
+        wrap(window.ManagedMediaSource, 'isTypeSupported');
+        wrap(window.WebKitMediaSource, 'isTypeSupported');
+        if (window.HTMLMediaElement) {
+            const canPlay = HTMLMediaElement.prototype.canPlayType;
+            HTMLMediaElement.prototype.canPlayType = function (type) {
+                if (typeof type === 'string' && blocked.test(type)) return '';
+                return canPlay.apply(this, arguments);
+            };
+        }
+        const caps = navigator.mediaCapabilities;
+        if (caps && typeof caps.decodingInfo === 'function') {
+            const decodingInfo = caps.decodingInfo.bind(caps);
+            caps.decodingInfo = (config) => {
+                const type = config && config.video && config.video.contentType;
+                if (typeof type === 'string' && blocked.test(type)) {
+                    return Promise.resolve({ supported: false, smooth: false, powerEfficient: false });
+                }
+                return decodingInfo(config);
+            };
+        }
+    })();
+    """#
+
     private static let template = #"""
     (() => {
         'use strict';
