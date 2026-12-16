@@ -14,11 +14,16 @@ O motor das páginas é o do Edge (WebView2) no Windows e o do Safari (WebKit) n
 | "Não seguro" em páginas `http` | ✓ | ✓ | Sem HTTPS, o que você digita pode ser lido no caminho (`localhost` não conta) |
 | Domínios com letras de outros alfabetos aparecem em punycode | ✓ | — | `аpple.com` com "а" cirílico vira `xn--pple-43d.com`. Acentos do português aparecem normais (`pão.com.br`) |
 | Downloads marcados como vindos da internet | ✓ (do WebView2) | ✓ | No Mac o Gatekeeper confere um app ou instalador baixado antes de abrir |
-| Atualização confere tamanho e SHA-256 | ✓ | — | O instalador só roda se for exatamente o arquivo publicado no GitHub |
+| Atualização confere tamanho e SHA-256 | ✓ | — | O instalador só roda se for exatamente o arquivo publicado no GitHub. Sem o SHA-256 do GitHub, não atualiza |
 | Sync e importação só aceitam endereços web | ✓ | ✓ | Um arquivo na pasta do Drive ou um Markdown não planta `file://` nem `javascript:` na árvore |
 | Modelo de busca precisa ser `http(s)` com `{0}` | ✓ | ✓ | Um modelo inválido vindo do `.conf` ou do sync volta para o DuckDuckGo em vez de travar a caixa de endereço |
 | Scriptlets do uBlock Origin de uma versão fixa | ✓ | — | O CI usa uma tag revisada (`UBO_TAG` no workflow), não o que estiver no `main` do projeto |
 | Desinstalador só apaga uma pasta chamada "Dog Browser" | ✓ | — | Se alguém instalou numa pasta própria, ela não é apagada inteira |
+| Só a página na tela usa atalhos e `window.close()` | ✓ | — | Uma página em segundo plano não fecha nem troca a página que você está lendo |
+| Avisos (`alert`, `confirm`, `prompt`) só da página na tela, com opção de silenciar | — (do WebView2) | ✓ | Uma página em loop de `alert()` não trava o navegador |
+| Favicons só de endereços web | ✓ | ✓ | Um arquivo de sync não faz o Dog ler arquivos locais nem de rede |
+| Arquivos de sync acima de 64 MB são ignorados | ✓ | ✓ | Um arquivo gigante na pasta não estoura a memória a cada início |
+| Ações do CI de terceiros fixadas por commit; certificado da Apple só na `main` | ✓ | ✓ | Uma ação alterada ou um PR não chegam aos segredos de assinatura |
 
 ## O que ainda depende de você
 

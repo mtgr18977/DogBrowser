@@ -433,6 +433,7 @@ public sealed class TrailStore
                 continue;
             // Another computer's file is outside input: keep only web addresses (no file://, javascript:...).
             var remoteUrl = DogBrowser.Core.Navigation.UrlSafety.WebOrNull(r.Url);
+            var remoteFavicon = DogBrowser.Core.Navigation.UrlSafety.IsWeb(r.FaviconUrl) ? r.FaviconUrl : null;
             if (byUid.TryGetValue(r.Uid, out var local))
             {
                 if (r.UpdatedAt <= local.UpdatedAt)
@@ -442,7 +443,7 @@ public sealed class TrailStore
             }
             else
             {
-                local = new TrailNode { Id = _nextId++, Uid = r.Uid, FaviconUrl = r.FaviconUrl };
+                local = new TrailNode { Id = _nextId++, Uid = r.Uid, FaviconUrl = remoteFavicon };
                 _nodes[local.Id] = local;
                 byUid[r.Uid] = local;
             }
@@ -455,7 +456,7 @@ public sealed class TrailStore
             local.ClosedAt = r.ClosedAt;
             local.SortKey = r.SortKey;
             local.UpdatedAt = r.UpdatedAt;
-            local.FaviconUrl ??= r.FaviconUrl;
+            local.FaviconUrl ??= remoteFavicon;
             parentOf[local.Id] = r.ParentUid;
             changed[local.Id] = local;
         }

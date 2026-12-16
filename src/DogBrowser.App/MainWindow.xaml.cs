@@ -614,7 +614,21 @@ public sealed partial class MainWindow : Window, IPageHost
         }
     }
 
-    public void OnPageCommand(PageView page, string command) => RunCommand(command);
+    /// <summary>Shortcuts the page script forwards. Any script on a page can post these, so only
+    /// the page on screen is heard (a page in the background must not close or switch the one you
+    /// are reading), and only for the shortcuts the script really forwards.</summary>
+    public void OnPageCommand(PageView page, string command)
+    {
+        if (page.NodeId != _currentId || !PageCommands.Contains(command))
+            return;
+        RunCommand(command);
+    }
+
+    private static readonly HashSet<string> PageCommands =
+    [
+        "command-box", "close-page", "reopen", "new-trailhead", "toggle-sidebar", "search-trails",
+        "next-page", "previous-page", "parent-page", "shortcuts", "history", "downloads", "reader",
+    ];
 
     public void OnPageStateChanged(PageView page)
     {
@@ -623,7 +637,12 @@ public sealed partial class MainWindow : Window, IPageHost
             UpdateStatus();
     }
 
-    public void OnPageCloseRequested(PageView page) => CloseNode(page.NodeId);
+    public void OnPageCloseRequested(PageView page)
+    {
+        // window.close() from a page in the background would make a page vanish unseen.
+        if (page.NodeId == _currentId)
+            CloseNode(page.NodeId);
+    }
 
     public void OnFullScreenChanged(PageView page, bool fullScreen)
     {

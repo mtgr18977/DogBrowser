@@ -368,6 +368,7 @@ public final class TrailStore {
             let local: TrailNode
             // Another computer's file is outside input: keep only web addresses (no file://, javascript:...).
             let remoteUrl = UrlSafety.webOrNil(r.url)
+            let remoteFavicon = UrlSafety.isWeb(r.faviconUrl) ? r.faviconUrl : nil
             if let existing = byUid[r.uid] {
                 if r.updatedAt <= existing.updatedAt { continue }
                 if existing.url != remoteUrl { unindex(existing) }
@@ -377,7 +378,7 @@ public final class TrailStore {
                 local.id = nextId
                 nextId += 1
                 local.uid = r.uid
-                local.faviconUrl = r.faviconUrl
+                local.faviconUrl = remoteFavicon
                 nodes[local.id] = local
                 byUid[r.uid] = local
             }
@@ -390,7 +391,7 @@ public final class TrailStore {
             local.closedAt = r.closedAt
             local.sortKey = r.sortKey
             local.updatedAt = r.updatedAt
-            if local.faviconUrl == nil { local.faviconUrl = r.faviconUrl }
+            if local.faviconUrl == nil { local.faviconUrl = remoteFavicon }
             parentOf.append((local.id, r.parentUid))
             changed[local.id] = local
         }

@@ -31,6 +31,7 @@ public sealed class FolderSync
         SyncedSettingKeys.Contains(key) || SyncedSettingPrefixes.Any(p => key.StartsWith(p, StringComparison.Ordinal));
 
     public const string FilePrefix = "dog-";
+    public const long MaxFileBytes = 64L * 1024 * 1024;
     public const string FileExtension = ".json";
 
     private readonly TrailStore _trails;
@@ -80,7 +81,9 @@ public sealed class FolderSync
             SyncDocument? doc;
             try
             {
-                doc = SyncDocument.Parse(File.ReadAllText(file));
+                // A real file is a few MB at most; a huge one (by mistake or on purpose) is skipped
+                // instead of filling memory on every start.
+                doc = new FileInfo(file).Length > MaxFileBytes ? null : SyncDocument.Parse(File.ReadAllText(file));
             }
             catch (IOException)
             {

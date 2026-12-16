@@ -99,6 +99,10 @@ public class UpdateCheckerTests
             var tampered = update with { Sha256 = new string('a', 64) };
             await Assert.ThrowsAsync<InvalidDataException>(() => checker.DownloadAsync(tampered, dir.FullName, ct: TestContext.Current.CancellationToken));
 
+            // No digest from GitHub: nothing to check against, so nothing to run.
+            tampered = update with { Sha256 = null };
+            await Assert.ThrowsAsync<InvalidDataException>(() => checker.DownloadAsync(tampered, dir.FullName, ct: TestContext.Current.CancellationToken));
+
             // A name with folders in it stays inside the download folder.
             var sneaky = update with { InstallerName = @"..\..\DogBrowser-Setup-9-x64.exe" };
             var inside = await checker.DownloadAsync(sneaky, dir.FullName, ct: TestContext.Current.CancellationToken);
