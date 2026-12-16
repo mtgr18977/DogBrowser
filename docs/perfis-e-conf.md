@@ -35,6 +35,12 @@ destaque = oceano
 mica = sim
 sites_seguem_tema = sim
 
+[leitura]
+tema = sepia
+fonte = serifa
+tamanho = 20
+largura = media
+
 [barra_lateral]
 largura = 300
 
@@ -60,6 +66,10 @@ exemplo.com.br = bloqueador_pausado, popups_como_pagina
 | `[aparencia]` | `destaque` | `caramelo`, `oceano`, `floresta`, `lavanda`, `cereja` ou `grafite` |
 | `[aparencia]` | `mica` | `sim` ou `não` (fundo translúcido do Windows 11) |
 | `[aparencia]` | `sites_seguem_tema` | `sim` ou `não` |
+| `[leitura]` | `tema` | `automatico` (segue o tema do Dog), `claro`, `sepia` ou `escuro` |
+| `[leitura]` | `fonte` | `serifa` ou `sem_serifa` |
+| `[leitura]` | `tamanho` | De 14 a 32 (pixels) |
+| `[leitura]` | `largura` | `estreita`, `media` ou `larga` |
 | `[barra_lateral]` | `largura` | De 200 a 640 (pixels) |
 | `[bloqueador]` | `ligado` | `sim` ou `não` |
 | `[busca]` | `modelo` | Endereço de busca; `{0}` é o que você digitou |

@@ -26,6 +26,7 @@ A licença MIT vale para o código deste repositório. Os componentes de terceir
 |---|---|---|---|
 | [adblock-rust](https://github.com/brave/adblock-rust) | Brave Software | MPL-2.0 | Compilado dentro de `dogblock.dll` |
 | [Scriptlets do uBlock Origin](https://github.com/gorhill/uBlock) | Raymond Hill e contribuidores | GPLv3 | Convertidos no build por `tools/build-scriptlets.mjs` e distribuídos como `scriptlets.json` ao lado do executável. Tiram os anúncios de vídeo do YouTube |
+| [Readability.js](https://github.com/mozilla/readability) 0.6.0 | Mozilla e Arc90 | Apache-2.0 | Embutido no app para o modo de leitura (`src/DogBrowser.App/Browser/Reader`, com a licença ao lado). Alterado só para não montar HTML a partir de texto, por causa dos sites com Trusted Types |
 | [.NET](https://github.com/dotnet/runtime) | Microsoft / .NET Foundation | MIT | O app é autocontido |
 | [Windows App SDK / WinUI 3](https://github.com/microsoft/WindowsAppSDK) | Microsoft | MIT | Interface |
 | [WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2) | Microsoft | Licença própria da Microsoft (no pacote NuGet) | Ponte com o motor do Edge |

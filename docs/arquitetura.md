@@ -56,6 +56,7 @@ flowchart LR
 | dogblock | [`native/dogblock/src/lib.rs`](../native/dogblock/src/lib.rs) | Funções C (`dog_engine_new`, `dog_engine_check`, `dog_engine_url_cosmetic_resources`…) sobre o adblock-rust |
 | PageView | [`Browser/PageView.cs`](../src/DogBrowser.App/Browser/PageView.cs) | Um WebView2 para uma página: filtra requisições, injeta o script da página, guarda rolagem |
 | page-script.js | [`Browser/page-script.js`](../src/DogBrowser.App/Browser/page-script.js) | Injetado em toda página: intercepta cliques em links, aplica filtros cosméticos, repassa atalhos |
+| Modo de leitura | [`Browser/Reader/reader.js`](../src/DogBrowser.App/Browser/Reader/reader.js), [`ReaderScript.cs`](../src/DogBrowser.App/Browser/ReaderScript.cs), [`Reader/ReaderSettings.cs`](../src/DogBrowser.Core/Reader/ReaderSettings.cs) | Injetado só quando você pede (`F9`): o Readability da Mozilla acha o artigo numa cópia do documento e o Dog mostra por cima da página, num shadow DOM. Preferências em `reader.*` |
 | PopupWindow | [`Browser/PopupWindow.cs`](../src/DogBrowser.App/Browser/PopupWindow.cs) | Janela temporária para logins e pagamentos, com `window.opener` |
 
 ## Decisões de projeto

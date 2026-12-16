@@ -21,6 +21,7 @@ A mesma janela mostra o nome deste computador, a última leitura, a última grav
 | Bloqueador ligado/desligado | Largura da barra lateral |
 | Modelo de busca | A pasta de sincronização e o id do computador |
 | Tema, cor de destaque, Mica (`appearance.*`) | Procurar atualizações ao abrir |
+| Preferências do modo de leitura (`reader.*`) | |
 
 ## Como funciona por dentro
 

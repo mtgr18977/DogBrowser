@@ -132,6 +132,7 @@
             else if (!ctrl && !e.altKey && !e.shiftKey && k === 'f1') command = 'shortcuts';
             else if (ctrl && !e.shiftKey && !e.altKey && k === 'h') command = 'history';
             else if (ctrl && !e.shiftKey && !e.altKey && k === 'j') command = 'downloads';
+            else if (!ctrl && !e.altKey && !e.shiftKey && k === 'f9') command = 'reader';
             if (command) {
                 e.preventDefault();
                 e.stopImmediatePropagation();

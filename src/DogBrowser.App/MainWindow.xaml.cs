@@ -440,6 +440,10 @@ public sealed partial class MainWindow : Window, IPageHost
             case "search.template":
                 _s.SearchTemplate = setting.Value;
                 break;
+            case { } k when k.StartsWith("reader.", StringComparison.Ordinal):
+                foreach (var page in _pages.Values)
+                    _ = page.RefreshReaderAsync();
+                break;
             case { } k when k.StartsWith("appearance.", StringComparison.Ordinal):
                 _s.Theme.ReloadFromStore(); // theme or accent changed on another computer
                 break;
@@ -676,6 +680,7 @@ public sealed partial class MainWindow : Window, IPageHost
         Add(VirtualKey.F1, VirtualKeyModifiers.None, "shortcuts");
         Add(VirtualKey.H, VirtualKeyModifiers.Control, "history");
         Add(VirtualKey.J, VirtualKeyModifiers.Control, "downloads");
+        Add(VirtualKey.F9, VirtualKeyModifiers.None, "reader");
     }
 
     /// <summary>Every shortcut, for the "Atalhos de teclado" dialog. Keep in step with RegisterShortcuts and page-script.js.</summary>
@@ -696,6 +701,7 @@ public sealed partial class MainWindow : Window, IPageHost
         ("Delete  /  F2", "Na árvore: fechar / renomear"),
         ("Ctrl+H", "Histórico"),
         ("Ctrl+J", "Downloads"),
+        ("F9", "Modo de leitura (Esc sai)"),
         ("Ctrl+F", "Procurar na página"),
         ("Ctrl+  +  /  −  /  0", "Zoom"),
         ("Ctrl+clique", "Abrir link em segundo plano"),
@@ -771,6 +777,10 @@ public sealed partial class MainWindow : Window, IPageHost
                 break;
             case "forward":
                 CurrentPage?.GoForward();
+                break;
+            case "reader":
+                if (CurrentPage is { } readerPage)
+                    _ = readerPage.ToggleReaderAsync();
                 break;
         }
     }
@@ -1234,6 +1244,42 @@ public sealed partial class MainWindow : Window, IPageHost
         var id = _currentId;
         BackButton.IsEnabled = CurrentPage is { CanGoBack: true } || (id is { } i && _s.Trails.ParentPage(i) is not null);
         ReloadButton.IsEnabled = CurrentPage is not null;
+        UpdateReaderButton();
+    }
+
+    /// <summary>
+    /// The reading-mode button: accent while the reading view is open, faded when the page
+    /// does not look like an article (it still tries, since the quick check can miss).
+    /// </summary>
+    private void UpdateReaderButton()
+    {
+        var page = CurrentPage;
+        var http = Current?.Url?.StartsWith("http", StringComparison.OrdinalIgnoreCase) == true;
+        ReaderButton.IsEnabled = page is not null && http;
+        if (page is { IsReaderOpen: true })
+        {
+            ReaderIcon.Foreground = _s.Theme.Accent;
+            ReaderButton.Opacity = 1;
+            ToolTipService.SetToolTip(ReaderButton, "Sair do modo de leitura (F9 ou Esc)");
+        }
+        else
+        {
+            ReaderIcon.ClearValue(IconElement.ForegroundProperty);
+            ReaderButton.Opacity = page is { LooksReadable: false } && http ? 0.55 : 1;
+            ToolTipService.SetToolTip(ReaderButton, page is { LooksReadable: true } || !http
+                ? "Modo de leitura (F9)"
+                : "Modo de leitura (F9). Esta página não parece um artigo, mas dá para tentar.");
+        }
+    }
+
+    private void Reader_Click(object sender, RoutedEventArgs e) => RunCommand("reader");
+
+    public void OnReaderSettingsChanged(PageView page)
+    {
+        // Other pages with the reading view open take the same choices.
+        foreach (var other in _pages.Values)
+            if (other != page)
+                _ = other.RefreshReaderAsync();
     }
 
     private void Back_Click(object sender, RoutedEventArgs e) => GoBack();
@@ -2047,8 +2093,12 @@ public sealed partial class MainWindow : Window, IPageHost
         bar.ButtonPressedForegroundColor = t.Text.Color;
 
         foreach (var page in _pages.Values)
+        {
             page.ApplyColorScheme();
+            _ = page.RefreshReaderAsync(); // "Automático" follows light/dark, links follow the accent
+        }
         UpdateAppearanceControls();
+        UpdateReaderButton();
     }
 
     private void BuildAccentSwatches()

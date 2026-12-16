@@ -1,6 +1,7 @@
 using System.Text.Json;
 using DogBrowser.Adblock;
 using DogBrowser.Core.Navigation;
+using DogBrowser.Core.Reader;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Web.WebView2.Core;
@@ -16,6 +17,7 @@ public interface IPageHost
     void OnPageStateChanged(PageView page);
     void OnPageCloseRequested(PageView page);
     void OnFullScreenChanged(PageView page, bool fullScreen);
+    void OnReaderSettingsChanged(PageView page);
 }
 
 /// <summary>
@@ -53,6 +55,12 @@ public sealed class PageView : IDisposable
     public int BlockedCount { get; private set; }
 
     public bool IsAudible => Core?.IsDocumentPlayingAudio ?? false;
+
+    /// <summary>The reading mode is showing over this page.</summary>
+    public bool IsReaderOpen { get; private set; }
+
+    /// <summary>The current document looks like an article (Readability's quick check after it loaded).</summary>
+    public bool LooksReadable { get; private set; }
 
     public async Task InitializeAsync(string url, double scrollY)
     {
@@ -160,6 +168,8 @@ public sealed class PageView : IDisposable
         {
             BlockedCount = 0;
             _cosmetic = null;
+            IsReaderOpen = false; // a new document has no reading view
+            LooksReadable = false;
             _host.OnPageStateChanged(this);
         }
     }
@@ -177,6 +187,43 @@ public sealed class PageView : IDisposable
             try { await sender.ExecuteScriptAsync($"window.scrollTo(0, {y.ToString(System.Globalization.CultureInfo.InvariantCulture)})"); }
             catch (Exception) { }
         }
+        if (e.IsSuccess && sender.Source.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+        {
+            try { LooksReadable = await sender.ExecuteScriptAsync(ReaderScript.IsReaderable) == "true"; }
+            catch (Exception) { LooksReadable = false; }
+            _host.OnPageStateChanged(this);
+        }
+    }
+
+    // ---- reading mode ----
+
+    /// <summary>Opens the reading view over the page, or closes it.</summary>
+    public async Task ToggleReaderAsync()
+    {
+        if (Core is not { } core || !core.Source.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            return;
+        var theme = _services.Theme;
+        var script = ReaderScript.Toggle(ReaderSettings.Load(_services.Db.GetSetting), theme.IsDark, theme.Settings.Accent);
+        try
+        {
+            var result = await core.ExecuteScriptAsync(script);
+            IsReaderOpen = result == "\"opened\"";
+        }
+        catch (Exception)
+        {
+            IsReaderOpen = false;
+        }
+        _host.OnPageStateChanged(this);
+    }
+
+    /// <summary>Recolors an open reading view after the theme or the reading settings changed.</summary>
+    public async Task RefreshReaderAsync()
+    {
+        if (!IsReaderOpen || Core is not { } core)
+            return;
+        var theme = _services.Theme;
+        try { await core.ExecuteScriptAsync(ReaderScript.Update(ReaderSettings.Load(_services.Db.GetSetting), theme.IsDark, theme.Settings.Accent)); }
+        catch (Exception) { /* page gone */ }
     }
 
     private void OnWebResourceRequested(CoreWebView2 sender, CoreWebView2WebResourceRequestedEventArgs e)
@@ -230,6 +277,21 @@ public sealed class PageView : IDisposable
 
                 case "command":
                     _host.OnPageCommand(this, msg.GetProperty("command").GetString()!);
+                    break;
+
+                case "reader": // closed from inside the page (Esc, the × button)
+                    IsReaderOpen = msg.GetProperty("open").GetBoolean();
+                    _host.OnPageStateChanged(this);
+                    break;
+
+                case "reader-prefs":
+                    var prefs = ReaderSettings.FromValues(
+                        msg.GetProperty("theme").GetString(),
+                        msg.GetProperty("font").GetString(),
+                        msg.GetProperty("size").TryGetInt32(out var size) ? size : null,
+                        msg.GetProperty("width").GetString());
+                    prefs.Save((key, value) => _services.Db.SetSetting(key, value));
+                    _host.OnReaderSettingsChanged(this);
                     break;
 
                 case "cosmetic":
