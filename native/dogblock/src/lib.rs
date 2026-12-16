@@ -35,6 +35,13 @@ unsafe fn str_arg<'a>(p: *const c_char) -> Option<&'a str> {
     CStr::from_ptr(p).to_str().ok()
 }
 
+/// Runs `f`, turning a panic into `fallback`. Every entry point goes through this: a page
+/// controls the URLs and class names that reach the engine, and a panic must not cross the
+/// C boundary (that aborts the whole browser). Needs `panic = "unwind"` in Cargo.toml.
+fn guard<T>(fallback: T, f: impl FnOnce() -> T) -> T {
+    catch_unwind(AssertUnwindSafe(f)).unwrap_or(fallback)
+}
+
 fn to_c_string(s: String) -> *mut c_char {
     // Interior NULs cannot be represented; strip them rather than fail.
     let cleaned = if s.contains('\0') { s.replace('\0', "") } else { s };
@@ -89,9 +96,11 @@ pub unsafe extern "C" fn dog_engine_serialize(e: *const DogEngine, out_len: *mut
     if e.is_null() || out_len.is_null() {
         return ptr::null_mut();
     }
-    let bytes = (*e).engine.serialize().into_boxed_slice();
-    *out_len = bytes.len();
-    Box::into_raw(bytes) as *mut u8
+    guard(ptr::null_mut(), || {
+        let bytes = (*e).engine.serialize().into_boxed_slice();
+        *out_len = bytes.len();
+        Box::into_raw(bytes) as *mut u8
+    })
 }
 
 #[no_mangle]
@@ -124,13 +133,13 @@ pub unsafe extern "C" fn dog_engine_use_resources_json(e: *mut DogEngine, json: 
         return false;
     }
     let Some(text) = str_arg(json) else { return false };
-    match serde_json::from_str::<Vec<Resource>>(text) {
+    guard(false, || match serde_json::from_str::<Vec<Resource>>(text) {
         Ok(resources) => {
             (*e).engine.use_resources(resources);
             true
         }
         Err(_) => false,
-    }
+    })
 }
 
 /// Decides one network request.
@@ -156,16 +165,18 @@ pub unsafe extern "C" fn dog_engine_check(
     let (Some(url), Some(src), Some(kind)) = (str_arg(url), str_arg(source_url), str_arg(request_type)) else {
         return DOG_ERROR;
     };
-    let Ok(request) = Request::new(url, src, kind, "GET") else { return DOG_ERROR };
-    let result = (*e).engine.check_network_request(&request);
-    if result.should_block() {
-        if let (Some(redirect), false) = (result.redirect, redirect_out.is_null()) {
-            *redirect_out = to_c_string(redirect);
-            return DOG_REDIRECT;
+    guard(DOG_ERROR, || {
+        let Ok(request) = Request::new(url, src, kind, "GET") else { return DOG_ERROR };
+        let result = (*e).engine.check_network_request(&request);
+        if result.should_block() {
+            if let (Some(redirect), false) = (result.redirect, redirect_out.is_null()) {
+                *redirect_out = to_c_string(redirect);
+                return DOG_REDIRECT;
+            }
+            return DOG_BLOCK;
         }
-        return DOG_BLOCK;
-    }
-    DOG_ALLOW
+        DOG_ALLOW
+    })
 }
 
 #[derive(Serialize)]
@@ -185,15 +196,17 @@ pub unsafe extern "C" fn dog_engine_url_cosmetic_resources(e: *const DogEngine, 
         return ptr::null_mut();
     }
     let Some(url) = str_arg(url) else { return ptr::null_mut() };
-    let r = (*e).engine.url_cosmetic_resources(url);
-    let json = CosmeticJson {
-        hide_selectors: r.hide_selectors.iter().collect(),
-        procedural_actions: r.procedural_actions.iter().collect(),
-        exceptions: r.exceptions.iter().collect(),
-        injected_script: &r.injected_script,
-        generichide: r.generichide,
-    };
-    to_c_string(serde_json::to_string(&json).unwrap_or_default())
+    guard(ptr::null_mut(), || {
+        let r = (*e).engine.url_cosmetic_resources(url);
+        let json = CosmeticJson {
+            hide_selectors: r.hide_selectors.iter().collect(),
+            procedural_actions: r.procedural_actions.iter().collect(),
+            exceptions: r.exceptions.iter().collect(),
+            injected_script: &r.injected_script,
+            generichide: r.generichide,
+        };
+        to_c_string(serde_json::to_string(&json).unwrap_or_default())
+    })
 }
 
 /// Given JSON arrays of class names and ids seen on a page, plus the
@@ -212,11 +225,13 @@ pub unsafe extern "C" fn dog_engine_hidden_class_id_selectors(
     let parse = |p: *const c_char| -> Vec<String> {
         str_arg(p).and_then(|s| serde_json::from_str(s).ok()).unwrap_or_default()
     };
-    let classes = parse(classes_json);
-    let ids = parse(ids_json);
-    let exceptions: HashSet<String> = parse(exceptions_json).into_iter().collect();
-    let selectors = (*e).engine.hidden_class_id_selectors(&classes, &ids, &exceptions);
-    to_c_string(serde_json::to_string(&selectors).unwrap_or_else(|_| "[]".into()))
+    guard(ptr::null_mut(), || {
+        let classes = parse(classes_json);
+        let ids = parse(ids_json);
+        let exceptions: HashSet<String> = parse(exceptions_json).into_iter().collect();
+        let selectors = (*e).engine.hidden_class_id_selectors(&classes, &ids, &exceptions);
+        to_c_string(serde_json::to_string(&selectors).unwrap_or_else(|_| "[]".into()))
+    })
 }
 
 #[cfg(test)]
@@ -299,6 +314,29 @@ mod tests {
             let trusted = read(dog_engine_new(c("").as_ptr(), rules.as_ptr()));
             assert!(trusted.contains("trustedX"), "{trusted}");
         }
+    }
+
+    #[test]
+    fn a_panic_becomes_the_fallback() {
+        // With panic = "unwind", a bug in the engine returns the fallback instead of aborting.
+        assert_eq!(guard(DOG_ERROR, || -> i32 { panic!("engine bug") }), DOG_ERROR);
+    }
+
+    #[test]
+    fn odd_urls_do_not_crash() {
+        let e = unsafe { dog_engine_new(c("||ads.example^\n##.ad\n").as_ptr(), ptr::null()) };
+        let weird = ["", "http://", "https://[::1", "https://a..b/", "https://xn--/", "https://\u{fffd}.com/%",
+                     "data:,x", "https://a.com/\u{0}", "https://exa mple.com/", "ftp://x/"];
+        for u in weird {
+            let u = CString::new(u.replace('\0', "")).unwrap();
+            let mut out = ptr::null_mut();
+            unsafe {
+                dog_engine_check(e, u.as_ptr(), u.as_ptr(), c("script").as_ptr(), &mut out);
+                let r = dog_engine_url_cosmetic_resources(e, u.as_ptr());
+                dog_string_free(r);
+            }
+        }
+        unsafe { dog_engine_free(e) };
     }
 
     #[test]

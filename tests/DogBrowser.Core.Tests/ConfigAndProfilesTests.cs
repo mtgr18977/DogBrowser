@@ -122,7 +122,7 @@ public class ConfigAndProfilesTests
         var root = Directory.CreateTempSubdirectory("dog-prof-").FullName;
         try
         {
-            File.WriteAllText(Path.Combine(root, "profiles.json"), """[{"Id":"..\\..\\Windows","Name":"x"},{"Id":"ok-1","Name":"Ok"}]""");
+            File.WriteAllText(Path.Combine(root, "profiles.json"), """[{"Id":"..\\..\\Windows","Name":"x"},{"Id":".","Name":"Pasta de perfis"},{"Id":" ","Name":"Vazio"},{"Id":"ok-1","Name":"Ok"}]""");
             var reg = ProfileRegistry.Load(root);
             Assert.Equal([ProfileRegistry.DefaultId, "ok-1"], reg.All.Select(p => p.Id));
 

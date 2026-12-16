@@ -74,7 +74,8 @@ final class PageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
         config.websiteDataStore = .default()
         config.applicationNameForUserAgent = Self.applicationName
         config.preferences.isElementFullscreenEnabled = true
-        config.preferences.javaScriptCanOpenWindowsAutomatically = true
+        // Like Safari: window.open only from a click or key, so a page cannot open windows in a loop.
+        config.preferences.javaScriptCanOpenWindowsAutomatically = false
         config.mediaTypesRequiringUserActionForPlayback = []
         let ucc = WKUserContentController()
         ucc.addUserScript(WKUserScript(source: PageScript.source(linksInPlace: model.sites.linksInPlaceDomains),

@@ -24,6 +24,9 @@ O motor das páginas é o do Edge (WebView2) no Windows e o do Safari (WebKit) n
 | Favicons só de endereços web | ✓ | ✓ | Um arquivo de sync não faz o Dog ler arquivos locais nem de rede |
 | Arquivos de sync acima de 64 MB são ignorados | ✓ | ✓ | Um arquivo gigante na pasta não estoura a memória a cada início |
 | Ações do CI de terceiros fixadas por commit; certificado da Apple só na `main` | ✓ | ✓ | Uma ação alterada ou um PR não chegam aos segredos de assinatura |
+| Janelas só abrem a partir de um clique ou tecla | ✓ | ✓ | Uma página não abre janelas sozinha nem em loop. Logins e pagamentos abrem o popup de um clique, então continuam funcionando |
+| Um erro no bloqueador nativo não derruba o navegador | ✓ | — | A ponte em Rust pega qualquer pânico do motor antes de ele chegar ao app, e a requisição segue liberada |
+| Cada release traz `SHA256SUMS.txt` | ✓ | ✓ | Dá para conferir o arquivo baixado com `Get-FileHash` (Windows) ou `shasum -a 256` (Mac) |
 
 ## O que ainda depende de você
 

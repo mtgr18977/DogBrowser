@@ -563,8 +563,10 @@ public sealed partial class MainWindow : Window, IPageHost
         var hasFeatures = features.HasSize || features.HasPosition;
         var isBlank = string.IsNullOrEmpty(e.Uri) || e.Uri.StartsWith("about:blank", StringComparison.OrdinalIgnoreCase);
 
-        // A window the user did not ask for, with a real address and no size, is almost always a pop-under ad.
-        if (!e.IsUserInitiated && !hasFeatures && !isBlank)
+        // A window the user did not ask for (no click or key behind it) is a pop-under ad or a
+        // page opening windows in a loop, whether it has a size or not. Logins and payments open
+        // their popup from a click, so they still work; Edge's own popup blocker does the same.
+        if (!e.IsUserInitiated)
         {
             e.Handled = true;
             return;
