@@ -30,6 +30,9 @@ public sealed class BrowserServices : IDisposable
         // Closed pages are kept for undo for 30 days; deletions are remembered for sync for 90.
         Trails.PurgeClosedBefore(DateTimeOffset.UtcNow.AddDays(-30));
         Db.PurgeTombstonesBefore(DateTimeOffset.UtcNow.AddDays(-90));
+        // History is kept for 90 days, like most browsers.
+        Db.PurgeHistoryBefore(DateTimeOffset.UtcNow.AddDays(-90));
+        Downloads = new DownloadController(Db);
 
         DeviceId = Db.GetSetting("sync.deviceId") ?? Guid.NewGuid().ToString("N")[..12];
         Db.SetSetting("sync.deviceId", DeviceId);
@@ -43,6 +46,7 @@ public sealed class BrowserServices : IDisposable
     public AdblockService Adblock { get; }
     public string SearchTemplate { get; set; }
     public ThemeService Theme { get; }
+    public DownloadController Downloads { get; }
 
     /// <summary>Screenshot mode only: a folder served as https://demo.dogbrowser/.</summary>
     public string? DemoFolder { get; init; }

@@ -91,6 +91,10 @@ public sealed partial class MainWindow : Window, IPageHost
             _ = CheckForUpdateLaterAsync();
         RegisterShortcuts();
         Tree.KeyDown += Tree_KeyDown;
+        DownloadsList.ItemsSource = _s.Downloads.Items;
+        _s.Downloads.Changed += (_, _) => UpdateDownloadsBadge();
+        _s.Downloads.Started += (_, _) => ShowDownloads();
+        UpdateDownloadsBadge();
         // On start-up the rows do not exist yet when the current page is chosen: select it again once they do.
         Tree.Loaded += (_, _) => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
@@ -540,7 +544,9 @@ public sealed partial class MainWindow : Window, IPageHost
             {
                 var popup = new PopupWindow(features);
                 popup.Activate();
-                e.NewWindow = await popup.InitializeAsync(await _s.GetEnvironmentAsync());
+                var popupCore = await popup.InitializeAsync(await _s.GetEnvironmentAsync());
+                _s.Downloads.Attach(popupCore);
+                e.NewWindow = popupCore;
                 e.Handled = true;
             }
             finally
@@ -640,6 +646,8 @@ public sealed partial class MainWindow : Window, IPageHost
         Add(VirtualKey.PageDown, VirtualKeyModifiers.Control, "next-page");
         Add(VirtualKey.PageUp, VirtualKeyModifiers.Control, "previous-page");
         Add(VirtualKey.F1, VirtualKeyModifiers.None, "shortcuts");
+        Add(VirtualKey.H, VirtualKeyModifiers.Control, "history");
+        Add(VirtualKey.J, VirtualKeyModifiers.Control, "downloads");
     }
 
     /// <summary>Every shortcut, for the "Atalhos de teclado" dialog. Keep in step with RegisterShortcuts and page-script.js.</summary>
@@ -658,6 +666,8 @@ public sealed partial class MainWindow : Window, IPageHost
         ("Ctrl+Shift+N", "Nova farejada"),
         ("Ctrl+Shift+B", "Mostrar ou esconder a barra lateral"),
         ("Delete  /  F2", "Na árvore: fechar / renomear"),
+        ("Ctrl+H", "Histórico"),
+        ("Ctrl+J", "Downloads"),
         ("Ctrl+F", "Procurar na página"),
         ("Ctrl+  +  /  −  /  0", "Zoom"),
         ("Ctrl+clique", "Abrir link em segundo plano"),
@@ -721,6 +731,15 @@ public sealed partial class MainWindow : Window, IPageHost
                 break;
             case "shortcuts":
                 _ = ShowShortcutsAsync();
+                break;
+            case "history":
+                if (HistoryPanel.Visibility == Visibility.Visible)
+                    CloseHistory();
+                else
+                    OpenHistory();
+                break;
+            case "downloads":
+                ShowDownloads();
                 break;
             case "forward":
                 CurrentPage?.GoForward();
@@ -1400,6 +1419,208 @@ public sealed partial class MainWindow : Window, IPageHost
         }
         await new ContentDialog { XamlRoot = Content.XamlRoot, Title = "Atualizações", Content = message, CloseButtonText = "Fechar" }.ShowAsync();
     }
+
+    // ---------------------------------------------------------------- history
+
+    private void HistoryButton_Click(object sender, RoutedEventArgs e) => RunCommand("history");
+
+    private void OpenHistory()
+    {
+        if (SidebarColumn.Width.Value == 0)
+            ToggleSidebar();
+        CloseTrailSearch();
+        TrailsHeaderRow.Visibility = Visibility.Collapsed;
+        Tree.Visibility = Visibility.Collapsed;
+        HistoryPanel.Visibility = Visibility.Visible;
+        HistorySearchBox.Text = "";
+        LoadHistory();
+        HistorySearchBox.Focus(FocusState.Keyboard);
+    }
+
+    private void CloseHistory()
+    {
+        HistoryPanel.Visibility = Visibility.Collapsed;
+        TrailsHeaderRow.Visibility = Visibility.Visible;
+        Tree.Visibility = Visibility.Visible;
+    }
+
+    private void CloseHistory_Click(object sender, RoutedEventArgs e) => CloseHistory();
+
+    private void LoadHistory()
+    {
+        var today = DateTime.Now;
+        var groups = _s.Db.SearchHistory(HistorySearchBox.Text)
+            .GroupBy(h => h.VisitedAt.ToLocalTime().Date)
+            .Select(g => new HistoryGroup(HistoryDays.Label(g.Key, today), g.Select(h => new HistoryItemViewModel(h))))
+            .ToList();
+        HistorySource.Source = groups;
+        HistoryList.ItemsSource = HistorySource.View;
+        HistoryEmpty.Text = string.IsNullOrWhiteSpace(HistorySearchBox.Text) ? "Nada no histórico." : "Nada encontrado.";
+        HistoryEmpty.Visibility = groups.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void HistorySearchBox_TextChanged(object sender, TextChangedEventArgs e) => LoadHistory();
+
+    private void HistorySearchBox_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case VirtualKey.Escape:
+                CloseHistory();
+                CurrentPage?.View.Focus(FocusState.Programmatic);
+                e.Handled = true;
+                break;
+            case VirtualKey.Down when HistoryList.Items.Count > 0:
+                HistoryList.SelectedIndex = 0;
+                (HistoryList.ContainerFromIndex(0) as Control)?.Focus(FocusState.Keyboard);
+                e.Handled = true;
+                break;
+        }
+    }
+
+    private void HistoryList_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (HistoryList.SelectedItem is not HistoryItemViewModel item)
+            return;
+        switch (e.Key)
+        {
+            case VirtualKey.Enter:
+                OpenHistoryItem(item, inCurrentPage: false);
+                e.Handled = true;
+                break;
+            case VirtualKey.Delete:
+                _s.Db.DeleteHistoryEntry(item.Id);
+                LoadHistory();
+                e.Handled = true;
+                break;
+            case VirtualKey.Escape:
+                CloseHistory();
+                e.Handled = true;
+                break;
+        }
+    }
+
+    private void HistoryList_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is HistoryItemViewModel item)
+        {
+            var shift = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift).HasFlag(CoreVirtualKeyStates.Down);
+            OpenHistoryItem(item, inCurrentPage: shift);
+        }
+    }
+
+    /// <summary>Goes to the page if it is already open in a farejada; otherwise opens it as a new page.</summary>
+    private void OpenHistoryItem(HistoryItemViewModel item, bool inCurrentPage)
+    {
+        CloseHistory();
+        if (!inCurrentPage && _s.Trails.FindOpenPageByUrl(item.Url) is { } open)
+        {
+            ShowNode(open.Id);
+            return;
+        }
+        OpenTyped(item.Url, inCurrentPage);
+    }
+
+    private void HistoryItem_RightTapped(object sender, RightTappedRoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: HistoryItemViewModel item } target)
+            return;
+        var menu = new MenuFlyout();
+        void Item(string text, Action action)
+        {
+            var mi = new MenuFlyoutItem { Text = text };
+            mi.Click += (_, _) => action();
+            menu.Items.Add(mi);
+        }
+        Item("Abrir como página nova", () => OpenHistoryItem(item, inCurrentPage: false));
+        Item("Abrir na página atual", () => OpenHistoryItem(item, inCurrentPage: true));
+        Item("Copiar endereço", () =>
+        {
+            var data = new DataPackage();
+            data.SetText(item.Url);
+            Clipboard.SetContent(data);
+        });
+        menu.Items.Add(new MenuFlyoutSeparator());
+        Item("Apagar do histórico", () =>
+        {
+            _s.Db.DeleteHistoryEntry(item.Id);
+            LoadHistory();
+        });
+        menu.ShowAt(target, e.GetPosition(target));
+        e.Handled = true;
+    }
+
+    private void ClearHistory_Click(object sender, RoutedEventArgs e)
+    {
+        var tag = (sender as FrameworkElement)?.Tag as string;
+        var since = tag switch
+        {
+            "hour" => DateTimeOffset.Now.AddHours(-1),
+            "today" => new DateTimeOffset(DateTime.Today),
+            _ => (DateTimeOffset?)null,
+        };
+        _s.Db.ClearHistory(since);
+        LoadHistory();
+    }
+
+    // ---------------------------------------------------------------- downloads
+
+    private void ShowDownloads()
+    {
+        if (SidebarColumn.Width.Value == 0)
+            ToggleSidebar();
+        UpdateDownloadsBadge();
+        DownloadsFlyout.ShowAt(DownloadsButton);
+    }
+
+    private void UpdateDownloadsBadge()
+    {
+        DownloadsDot.Visibility = _s.Downloads.ActiveCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+        DownloadsEmpty.Visibility = _s.Downloads.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static DownloadItemViewModel? DownloadOf(object sender) =>
+        (sender as FrameworkElement)?.DataContext as DownloadItemViewModel;
+
+    private void DownloadsList_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is DownloadItemViewModel item && DownloadController.Open(item))
+            DownloadsFlyout.Hide();
+    }
+
+    private void DownloadPause_Click(object sender, RoutedEventArgs e)
+    {
+        if (DownloadOf(sender) is { } item)
+            _s.Downloads.Pause(item);
+    }
+
+    private void DownloadResume_Click(object sender, RoutedEventArgs e)
+    {
+        if (DownloadOf(sender) is { } item)
+            _s.Downloads.Resume(item);
+    }
+
+    private void DownloadCancel_Click(object sender, RoutedEventArgs e)
+    {
+        if (DownloadOf(sender) is { } item)
+            _s.Downloads.Cancel(item);
+    }
+
+    private void DownloadFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (DownloadOf(sender) is { } item)
+            DownloadController.ShowInFolder(item);
+    }
+
+    private void DownloadRemove_Click(object sender, RoutedEventArgs e)
+    {
+        if (DownloadOf(sender) is { } item)
+            _s.Downloads.Remove(item);
+    }
+
+    private void ClearDownloads_Click(object sender, RoutedEventArgs e) => _s.Downloads.ClearFinished();
+
+    private void OpenDownloadsFolder_Click(object sender, RoutedEventArgs e) => DownloadController.OpenDownloadsFolder();
 
     // ---------------------------------------------------------------- shortcuts dialog
 

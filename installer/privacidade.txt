@@ -8,4 +8,4 @@ Uma vez por dia ele pergunta ao GitHub (api.github.com) se existe uma versão no
 
 A sincronização entre computadores fica desligada até você ligá-la. Quando ligada, ela só grava arquivos numa pasta do seu computador que você escolhe (por exemplo a do Google Drive).
 
-Seus dados (farejadas, configurações e cookies dos sites) ficam em %LOCALAPPDATA%\DogBrowser e não são apagados ao desinstalar.
+Seus dados (farejadas, histórico, lista de downloads, configurações e cookies dos sites) ficam em %LOCALAPPDATA%\DogBrowser e não são apagados ao desinstalar.
