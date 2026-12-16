@@ -41,7 +41,7 @@ public sealed class DownloadController
     {
         e.Handled = true; // no Edge download bubble: ours instead
         var op = e.DownloadOperation;
-        var total = (long)(op.TotalBytesToReceive ?? 0);
+        var total = Total(op);
         var id = _db.AddDownload(op.Uri, e.ResultFilePath, total, DateTimeOffset.UtcNow);
         var item = new DownloadItemViewModel(new DownloadRecord(id, op.Uri, e.ResultFilePath, total, 0, DownloadState.InProgress, DateTimeOffset.UtcNow, null));
         Items.Insert(0, item);
@@ -62,7 +62,7 @@ public sealed class DownloadController
             _ => op.CanResume && item.IsPaused ? DownloadState.Paused : DownloadState.InProgress,
         };
         string? error = state == DownloadState.Interrupted ? Describe(op.InterruptReason) : null;
-        var total = (long)(op.TotalBytesToReceive ?? 0);
+        var total = Total(op);
         item.Update(op.ResultFilePath, op.BytesReceived, total, state, error);
 
         // Progress arrives many times a second: write it at most twice a second.
@@ -85,8 +85,8 @@ public sealed class DownloadController
         if (_live.TryGetValue(item.Id, out var op) && op.State == CoreWebView2DownloadState.InProgress)
         {
             op.Pause();
-            item.Update(op.ResultFilePath, op.BytesReceived, (long)(op.TotalBytesToReceive ?? 0), DownloadState.Paused, null);
-            _db.UpdateDownload(item.Id, op.ResultFilePath, op.BytesReceived, (long)(op.TotalBytesToReceive ?? 0), DownloadState.Paused);
+            item.Update(op.ResultFilePath, op.BytesReceived, Total(op), DownloadState.Paused, null);
+            _db.UpdateDownload(item.Id, op.ResultFilePath, op.BytesReceived, Total(op), DownloadState.Paused);
             Changed?.Invoke(this, EventArgs.Empty);
         }
     }
@@ -96,7 +96,7 @@ public sealed class DownloadController
         if (_live.TryGetValue(item.Id, out var op) && op.CanResume)
         {
             op.Resume();
-            item.Update(op.ResultFilePath, op.BytesReceived, (long)(op.TotalBytesToReceive ?? 0), DownloadState.InProgress, null);
+            item.Update(op.ResultFilePath, op.BytesReceived, Total(op), DownloadState.InProgress, null);
             Changed?.Invoke(this, EventArgs.Empty);
         }
     }
@@ -147,6 +147,9 @@ public sealed class DownloadController
         if (Directory.Exists(dir))
             Process.Start("explorer.exe", $"\"{dir}\"");
     }
+
+    /// <summary>Total size, or 0 when the server did not say.</summary>
+    private static long Total(CoreWebView2DownloadOperation op) => Math.Max(op.TotalBytesToReceive, 0L);
 
     private static string Describe(CoreWebView2DownloadInterruptReason reason) => reason switch
     {
