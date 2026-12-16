@@ -203,6 +203,17 @@ final class BrowserModel: ObservableObject {
         set { db.setSetting("search.template", newValue); objectWillChange.send() }
     }
 
+    /// YouTube in H.264 (on unless turned off): see PageScript.youtubeH264.
+    var youtubeH264: Bool {
+        get { db.getSetting("video.youtubeH264") != "false" }
+        set {
+            db.setSetting("video.youtubeH264", newValue ? "true" : "false")
+            objectWillChange.send()
+            pages.siteRulesChanged() // new scripts; open YouTube pages pick them up on reload
+            if let host = UrlNormalizer.hostOf(pageUrl), host.hasSuffix("youtube.com") || host.hasSuffix("youtube-nocookie.com") { reload() }
+        }
+    }
+
     func newTrailhead() {
         let head = trails.createTrailhead(title: "Nova farejada")
         select(head.id)

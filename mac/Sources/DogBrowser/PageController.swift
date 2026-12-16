@@ -77,11 +77,18 @@ final class PageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
         config.preferences.javaScriptCanOpenWindowsAutomatically = true
         config.mediaTypesRequiringUserActionForPlayback = []
         let ucc = WKUserContentController()
-        ucc.addUserScript(WKUserScript(source: PageScript.source(linksInPlace: model.sites.linksInPlaceDomains),
-                                       injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        addUserScripts(to: ucc)
         ucc.add(WeakScriptHandler(self), name: "dog")
         config.userContentController = ucc
         return config
+    }
+
+    private func addUserScripts(to ucc: WKUserContentController) {
+        ucc.addUserScript(WKUserScript(source: PageScript.source(linksInPlace: model.sites.linksInPlaceDomains),
+                                       injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        if model.youtubeH264 {
+            ucc.addUserScript(WKUserScript(source: PageScript.youtubeH264, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        }
     }
 
     private func create(_ node: TrailNode) -> DogWebView {
@@ -135,8 +142,7 @@ final class PageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
         for (_, wv) in liveViews {
             let ucc = wv.configuration.userContentController
             ucc.removeAllUserScripts()
-            ucc.addUserScript(WKUserScript(source: PageScript.source(linksInPlace: model.sites.linksInPlaceDomains),
-                                           injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            addUserScripts(to: ucc)
             model.adblock.apply(to: ucc, url: wv.url?.absoluteString)
         }
     }
