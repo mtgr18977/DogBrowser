@@ -85,6 +85,10 @@ public sealed partial class MainWindow : Window, IPageHost
         _s.Adblock.EngineChanged += (_, _) => DispatcherQueue.TryEnqueue(UpdateStatus);
 
         AdblockToggle.IsChecked = _s.Adblock.Enabled;
+        _updates = new UpdateController(_s.Db);
+        AutoUpdateToggle.IsChecked = _updates.AutoCheck;
+        if (UpdateController.IsInstalled)
+            _ = CheckForUpdateLaterAsync();
         RegisterShortcuts();
         Tree.KeyDown += Tree_KeyDown;
         // On start-up the rows do not exist yet when the current page is chosen: select it again once they do.
@@ -115,6 +119,9 @@ public sealed partial class MainWindow : Window, IPageHost
     public ObservableCollection<TrailNodeViewModel> Roots { get; } = new();
 
     public ObservableCollection<SearchResultViewModel> SearchResults { get; } = new();
+
+    private readonly UpdateController _updates;
+    private DogBrowser.Core.Updates.UpdateInfo? _pendingUpdate;
 
     private TrailNode? Current => _currentId is { } id ? _s.Trails.Get(id) : null;
     private PageView? CurrentPage => _currentId is { } id ? _pages.GetValueOrDefault(id) : null;
@@ -1318,6 +1325,80 @@ public sealed partial class MainWindow : Window, IPageHost
         }
         RevealInTree(id);
         ShowNode(id);
+    }
+
+    // ---------------------------------------------------------------- updates
+
+    private async Task CheckForUpdateLaterAsync()
+    {
+        // Let the pages load first; the check is one small request.
+        await Task.Delay(TimeSpan.FromSeconds(15));
+        if (await _updates.CheckIfDueAsync() is { } update)
+            ShowUpdate(update);
+    }
+
+    private void ShowUpdate(DogBrowser.Core.Updates.UpdateInfo update)
+    {
+        _pendingUpdate = update;
+        UpdateBar.Title = $"Dog Browser {update.Version.ToString(3)}";
+        UpdateBar.Message = UpdateController.IsInstalled
+            ? "Instala por cima e reabre. Suas farejadas ficam."
+            : "Baixe o novo zip na página de releases.";
+        UpdateButton.Content = UpdateController.IsInstalled ? "Atualizar" : "Abrir releases";
+        UpdateButton.IsEnabled = true;
+        UpdateBar.IsOpen = true;
+    }
+
+    private async void UpdateButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_pendingUpdate is not { } update)
+            return;
+        if (!UpdateController.IsInstalled)
+        {
+            await Launcher.LaunchUriAsync(new Uri(update.ReleaseUrl));
+            return;
+        }
+        UpdateButton.IsEnabled = false;
+        var progress = new Progress<double>(p => UpdateBar.Message = $"Baixando… {p:P0}");
+        try
+        {
+            // Save what is open before the setup closes Dog.
+            foreach (var page in _pages.Values)
+                await page.SaveScrollAsync();
+            SaveWindowState();
+            await _updates.StartInstallAsync(update, progress);
+            Application.Current.Exit();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or TaskCanceledException or System.ComponentModel.Win32Exception)
+        {
+            UpdateBar.Severity = InfoBarSeverity.Warning;
+            UpdateBar.Message = $"Não deu para atualizar: {ex.Message}";
+            UpdateButton.IsEnabled = true;
+        }
+    }
+
+    private void UpdateBar_Closed(InfoBar sender, InfoBarClosedEventArgs args) => _pendingUpdate = null;
+
+    private void AutoUpdateToggle_Click(object sender, RoutedEventArgs e) =>
+        _updates.AutoCheck = AutoUpdateToggle.IsChecked;
+
+    private async void CheckUpdates_Click(object sender, RoutedEventArgs e)
+    {
+        string message;
+        try
+        {
+            if (await _updates.CheckNowAsync() is { } update)
+            {
+                ShowUpdate(update);
+                return;
+            }
+            message = $"Você está na versão mais nova ({UpdateController.CurrentVersion.ToString(3)}).";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            message = $"Não consegui falar com o GitHub: {ex.Message}";
+        }
+        await new ContentDialog { XamlRoot = Content.XamlRoot, Title = "Atualizações", Content = message, CloseButtonText = "Fechar" }.ShowAsync();
     }
 
     // ---------------------------------------------------------------- shortcuts dialog

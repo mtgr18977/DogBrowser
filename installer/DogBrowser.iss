@@ -67,7 +67,15 @@ Name: "{autodesktop}\Dog Browser"; Filename: "{app}\DogBrowser.exe"; Tasks: desk
 
 [Run]
 Filename: "{app}\DogBrowser.exe"; Description: "{cm:LaunchProgram,Dog Browser}"; Flags: nowait postinstall skipifsilent
+; Automatic updates run the setup silently with /RELAUNCH=1: open Dog again when done.
+Filename: "{app}\DogBrowser.exe"; Flags: nowait skipifnotsilent; Check: ShouldRelaunch
 
 [UninstallDelete]
 ; Old files from previous versions in the install folder. User data (%LOCALAPPDATA%\DogBrowser) is kept.
 Type: filesandordirs; Name: "{app}"
+
+[Code]
+function ShouldRelaunch: Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;
