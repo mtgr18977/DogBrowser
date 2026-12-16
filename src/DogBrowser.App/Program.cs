@@ -14,6 +14,18 @@ public static class Program
 {
     private const string InstanceKey = "DogBrowser.Main";
 
+    /// <summary>The profile this process runs ("--profile id"); null is the default profile.</summary>
+    public static string? ProfileId { get; private set; }
+
+    /// <summary>Reads "--profile id" from the command line.</summary>
+    public static string? ProfileFromArgs(IReadOnlyList<string> args)
+    {
+        for (var i = 0; i < args.Count - 1; i++)
+            if (args[i] == "--profile")
+                return args[i + 1].Trim('"');
+        return null;
+    }
+
     [STAThread]
     public static int Main(string[] args)
     {
@@ -24,7 +36,11 @@ public static class Program
             catch { }
         };
 
-        var mainInstance = AppInstance.FindOrRegisterForKey(InstanceKey);
+        // One process per profile: each profile has its own window, and a second launch of the
+        // same profile hands its arguments to the one already running.
+        ProfileId = ProfileFromArgs(args);
+        var key = ProfileId is null or DogBrowser.Core.Profiles.ProfileRegistry.DefaultId ? InstanceKey : $"DogBrowser.Profile.{ProfileId}";
+        var mainInstance = AppInstance.FindOrRegisterForKey(key);
         if (!mainInstance.IsCurrent)
         {
             var activation = AppInstance.GetCurrent().GetActivatedEventArgs();

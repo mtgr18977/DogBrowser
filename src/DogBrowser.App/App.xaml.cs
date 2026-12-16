@@ -80,7 +80,9 @@ public partial class App : Application
         }
         else
         {
-            _services = new BrowserServices(BrowserServices.DefaultProfileDir);
+            var registry = DogBrowser.Core.Profiles.ProfileRegistry.Load(BrowserServices.DataRoot);
+            var profile = registry.Get(Program.ProfileId);
+            _services = new BrowserServices(registry.DirectoryOf(profile)) { Profile = profile, Profiles = registry };
         }
         _services.Theme.Install(Resources);
 

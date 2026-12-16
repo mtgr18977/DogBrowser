@@ -105,6 +105,19 @@ public sealed partial class MainWindow : Window, IPageHost
         _s.Trails.Reloaded += (_, _) => OnTreeReloaded();
         _sync = new SyncController(_s, DispatcherQueue);
         _sync.SettingChanged += OnSyncedSettingChanged;
+        _conf = new ConfController(_s, DispatcherQueue);
+        _conf.SettingApplied += (key, value) => ApplyOutsideSetting(key, value);
+        ShowProfileName();
+        var confWarnings = TryLoadLinkedConf();
+        if (confWarnings.Count > 0)
+        {
+            void ShowConfWarnings(object sender, RoutedEventArgs e)
+            {
+                RootGrid.Loaded -= ShowConfWarnings;
+                _ = ShowMessageAsync("Arquivo de configurações", "Algumas linhas do .conf ficaram de fora:\n\n" + string.Join("\n", confWarnings));
+            }
+            RootGrid.Loaded += ShowConfWarnings;
+        }
         _sync.Start();
 
         Closed += (_, _) =>
@@ -125,6 +138,7 @@ public sealed partial class MainWindow : Window, IPageHost
     public ObservableCollection<SearchResultViewModel> SearchResults { get; } = new();
 
     private readonly UpdateController _updates;
+    private readonly ConfController _conf;
     private DogBrowser.Core.Updates.UpdateInfo? _pendingUpdate;
 
     private TrailNode? Current => _currentId is { } id ? _s.Trails.Get(id) : null;
@@ -401,10 +415,21 @@ public sealed partial class MainWindow : Window, IPageHost
             ShowEmpty();
     }
 
-    private async void OnSyncedSettingChanged(object? sender, SyncedSetting setting)
+    private void OnSyncedSettingChanged(object? sender, SyncedSetting setting) => ApplyOutsideSetting(setting.Key, setting.Value);
+
+    /// <summary>A setting changed outside this window (sync, a .conf file): apply it now.</summary>
+    private async void ApplyOutsideSetting(string key, string value)
     {
+        var setting = new SyncedSetting(key, value, DateTimeOffset.UtcNow);
         switch (setting.Key)
         {
+            case "layout.sidebarWidth":
+                if (SidebarColumn.Width.Value > 0)
+                    RestoreSidebarWidth();
+                break;
+            case UpdateController.AutoSetting:
+                AutoUpdateToggle.IsChecked = setting.Value != "false";
+                break;
             case "adblock.enabled":
                 _s.Adblock.Enabled = setting.Value != "false";
                 AdblockToggle.IsChecked = _s.Adblock.Enabled;
@@ -415,7 +440,7 @@ public sealed partial class MainWindow : Window, IPageHost
             case "search.template":
                 _s.SearchTemplate = setting.Value;
                 break;
-            case { } key when key.StartsWith("appearance.", StringComparison.Ordinal):
+            case { } k when k.StartsWith("appearance.", StringComparison.Ordinal):
                 _s.Theme.ReloadFromStore(); // theme or accent changed on another computer
                 break;
         }
@@ -424,6 +449,9 @@ public sealed partial class MainWindow : Window, IPageHost
     private async void Sync_Click(object sender, RoutedEventArgs e)
     {
         var detected = FolderSync.DetectGoogleDriveFolder();
+        // Each profile syncs in its own subfolder, so two profiles never mix their farejadas.
+        if (detected is not null && !_s.Profile.IsDefault)
+            detected = Path.Combine(detected, "Perfis", SafeFolderName(_s.Profile.Name));
         var on = _sync.Sync is not null;
         string Status()
         {
@@ -1621,6 +1649,277 @@ public sealed partial class MainWindow : Window, IPageHost
     private void ClearDownloads_Click(object sender, RoutedEventArgs e) => _s.Downloads.ClearFinished();
 
     private void OpenDownloadsFolder_Click(object sender, RoutedEventArgs e) => DownloadController.OpenDownloadsFolder();
+
+    // ---------------------------------------------------------------- profiles and .conf
+
+    private static string SafeFolderName(string name)
+    {
+        var chars = name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c).ToArray();
+        var clean = new string(chars).Trim().TrimEnd('.');
+        return clean.Length > 0 ? clean : "Perfil";
+    }
+
+    private void ShowProfileName()
+    {
+        var many = _s.Profiles is { All.Count: > 1 } || !_s.Profile.IsDefault;
+        ProfileText.Text = many ? $"· {_s.Profile.DisplayName}" : "";
+        ProfileText.Visibility = many ? Visibility.Visible : Visibility.Collapsed;
+        Title = many ? $"Dog Browser · {_s.Profile.Name}" : "Dog Browser";
+    }
+
+    private IReadOnlyList<string> TryLoadLinkedConf()
+    {
+        try
+        {
+            return _conf.LoadLinkedIfChanged();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return [$"Não consegui ler {_conf.LinkedPath}: {e.Message}"];
+        }
+    }
+
+    private void MainMenu_Opening(object sender, object e)
+    {
+        ProfilesMenu.Text = $"Perfil: {_s.Profile.DisplayName}";
+        ProfilesMenu.Items.Clear();
+        if (_s.Profiles is { } registry)
+        {
+            foreach (var profile in registry.All)
+            {
+                var item = new ToggleMenuFlyoutItem
+                {
+                    Text = profile.DisplayName + (profile.ConfPath is not null ? "  (.conf)" : ""),
+                    IsChecked = profile.Id == _s.Profile.Id,
+                };
+                var id = profile.Id;
+                item.Click += (_, _) =>
+                {
+                    item.IsChecked = id == _s.Profile.Id;
+                    if (id != _s.Profile.Id)
+                        OpenProfileWindow(id);
+                };
+                ProfilesMenu.Items.Add(item);
+            }
+            ProfilesMenu.Items.Add(new MenuFlyoutSeparator());
+            AddMenuItem(ProfilesMenu, "Novo perfil…", () => _ = NewProfileAsync());
+            AddMenuItem(ProfilesMenu, "Renomear este perfil…", () => _ = RenameProfileAsync());
+            var others = registry.All.Where(p => !p.IsDefault && p.Id != _s.Profile.Id).ToList();
+            if (others.Count > 0)
+            {
+                var delete = new MenuFlyoutSubItem { Text = "Apagar um perfil" };
+                foreach (var p in others)
+                    AddMenuItem(delete, p.DisplayName, () => _ = DeleteProfileAsync(p));
+                ProfilesMenu.Items.Add(delete);
+            }
+        }
+        else
+        {
+            ProfilesMenu.Items.Add(new MenuFlyoutItem { Text = "Perfil temporário", IsEnabled = false });
+        }
+
+        var linked = _conf.LinkedPath;
+        LinkConfItem.Text = linked is null ? "Ligar este perfil a um .conf…" : $"Ligado a {Path.GetFileName(linked)}: trocar…";
+        LinkConfItem.IsEnabled = _s.Profiles is not null;
+        UnlinkConfItem.Visibility = linked is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private static void AddMenuItem(MenuFlyoutSubItem menu, string text, Action action)
+    {
+        var item = new MenuFlyoutItem { Text = text };
+        item.Click += (_, _) => action();
+        menu.Items.Add(item);
+    }
+
+    /// <summary>Each profile runs in its own window (and process); if it is already open, Windows brings it up.</summary>
+    private static void OpenProfileWindow(string profileId)
+    {
+        if (Environment.ProcessPath is { } exe)
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { ArgumentList = { "--profile", profileId } });
+    }
+
+    private async Task NewProfileAsync()
+    {
+        if (_s.Profiles is not { } registry)
+            return;
+        var name = new TextBox { Header = "Nome", PlaceholderText = "Trabalho, Faculdade, Cliente X…" };
+        var emoji = new TextBox { Header = "Emoji (opcional)", MaxLength = 4, Width = 120, HorizontalAlignment = HorizontalAlignment.Left };
+        var panel = new StackPanel { Spacing = 12 };
+        panel.Children.Add(new TextBlock
+        {
+            TextWrapping = TextWrapping.Wrap,
+            Text = "Um perfil tem farejadas, histórico, downloads, configurações, logins e cookies próprios. Ele abre numa janela separada.",
+        });
+        panel.Children.Add(name);
+        panel.Children.Add(emoji);
+        name.Loaded += (_, _) => name.Focus(FocusState.Programmatic);
+        var dialog = new ContentDialog
+        {
+            XamlRoot = Content.XamlRoot,
+            Title = "Novo perfil",
+            Content = panel,
+            PrimaryButtonText = "Criar e abrir",
+            CloseButtonText = "Cancelar",
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary || string.IsNullOrWhiteSpace(name.Text))
+            return;
+        var profile = registry.Create(name.Text, emoji.Text);
+        ShowProfileName();
+        OpenProfileWindow(profile.Id);
+    }
+
+    private async Task RenameProfileAsync()
+    {
+        if (_s.Profiles is not { } registry)
+            return;
+        if (await PromptAsync("Renomear perfil", "Nome", _s.Profile.Name) is not { Length: > 0 } name)
+            return;
+        _s.Profile = registry.Update(_s.Profile with { Name = name });
+        ShowProfileName();
+    }
+
+    private async Task DeleteProfileAsync(DogBrowser.Core.Profiles.ProfileInfo profile)
+    {
+        if (_s.Profiles is not { } registry)
+            return;
+        var dialog = new ContentDialog
+        {
+            XamlRoot = Content.XamlRoot,
+            Title = $"Apagar o perfil {profile.DisplayName}?",
+            Content = new TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap,
+                Text = "Apaga as farejadas, o histórico, os logins e os cookies desse perfil neste computador. Não dá para desfazer. Os arquivos baixados e o .conf ligado a ele ficam.",
+            },
+            PrimaryButtonText = "Apagar",
+            CloseButtonText = "Cancelar",
+            DefaultButton = ContentDialogButton.Close,
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+            return;
+        var dir = registry.DirectoryOf(profile);
+        try
+        {
+            if (Directory.Exists(dir))
+                Directory.Delete(dir, recursive: true);
+            registry.Remove(profile.Id);
+            ShowProfileName();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            await new ContentDialog
+            {
+                XamlRoot = Content.XamlRoot,
+                Title = "Não deu para apagar",
+                Content = $"Feche a janela do perfil {profile.Name} e tente de novo.\n\n{ex.Message}",
+                CloseButtonText = "Fechar",
+            }.ShowAsync();
+        }
+    }
+
+    private async void ExportConf_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new Windows.Storage.Pickers.FileSavePicker { SuggestedFileName = $"dog-{SafeFolderName(_s.Profile.Name).ToLowerInvariant()}" };
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
+        picker.FileTypeChoices.Add("Configurações do Dog Browser", [DogBrowser.Core.Config.DogConfig.FileExtension]);
+        if (await picker.PickSaveFileAsync() is not { } file)
+            return;
+        try
+        {
+            _conf.ExportTo(file.Path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            await ShowMessageAsync("Exportar configurações", $"Não consegui gravar o arquivo: {ex.Message}");
+        }
+    }
+
+    private async void ImportConf_Click(object sender, RoutedEventArgs e)
+    {
+        if (await PickConfAsync() is not { } path)
+            return;
+        try
+        {
+            var warnings = _conf.ImportFrom(path);
+            await ShowMessageAsync("Importar configurações", warnings.Count == 0
+                ? "Pronto: as configurações do arquivo foram aplicadas."
+                : "Aplicado, mas algumas linhas ficaram de fora:\n\n" + string.Join("\n", warnings));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            await ShowMessageAsync("Importar configurações", $"Não consegui ler o arquivo: {ex.Message}");
+        }
+    }
+
+    private async void LinkConf_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new ContentDialog
+        {
+            XamlRoot = Content.XamlRoot,
+            Title = "Ligar este perfil a um .conf",
+            Content = new TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap,
+                Text = "O Dog lê o arquivo ao abrir, se ele mudou, e grava nele cada mudança de tema, barra lateral, bloqueador, busca ou regra de site. "
+                     + "Ponha o arquivo no Google Drive para levar as mesmas configurações a outro computador ou a outro perfil.",
+            },
+            PrimaryButtonText = "Usar um arquivo existente",
+            SecondaryButtonText = "Criar um novo",
+            CloseButtonText = "Cancelar",
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        string? path = null;
+        switch (await dialog.ShowAsync())
+        {
+            case ContentDialogResult.Primary:
+                path = await PickConfAsync();
+                break;
+            case ContentDialogResult.Secondary:
+                var save = new Windows.Storage.Pickers.FileSavePicker { SuggestedFileName = $"dog-{SafeFolderName(_s.Profile.Name).ToLowerInvariant()}" };
+                WinRT.Interop.InitializeWithWindow.Initialize(save, WinRT.Interop.WindowNative.GetWindowHandle(this));
+                save.FileTypeChoices.Add("Configurações do Dog Browser", [DogBrowser.Core.Config.DogConfig.FileExtension]);
+                if (await save.PickSaveFileAsync() is { } file)
+                {
+                    path = file.Path;
+                    if (File.Exists(path) && new FileInfo(path).Length == 0)
+                        File.Delete(path); // the picker creates an empty file: start from current settings instead
+                }
+                break;
+        }
+        if (path is null)
+            return;
+        try
+        {
+            var warnings = _conf.Link(path);
+            if (warnings.Count > 0)
+                await ShowMessageAsync("Arquivo ligado", "Algumas linhas ficaram de fora:\n\n" + string.Join("\n", warnings));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            await ShowMessageAsync("Ligar a um .conf", $"Não consegui usar o arquivo: {ex.Message}");
+        }
+    }
+
+    private void UnlinkConf_Click(object sender, RoutedEventArgs e) => _conf.Unlink();
+
+    private async Task<string?> PickConfAsync()
+    {
+        var picker = new Windows.Storage.Pickers.FileOpenPicker();
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
+        picker.FileTypeFilter.Add(DogBrowser.Core.Config.DogConfig.FileExtension);
+        picker.FileTypeFilter.Add("*");
+        return (await picker.PickSingleFileAsync())?.Path;
+    }
+
+    private async Task ShowMessageAsync(string title, string text) =>
+        await new ContentDialog
+        {
+            XamlRoot = Content.XamlRoot,
+            Title = title,
+            Content = new ScrollViewer { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true }, MaxHeight = 400 },
+            CloseButtonText = "Fechar",
+        }.ShowAsync();
 
     // ---------------------------------------------------------------- shortcuts dialog
 

@@ -48,6 +48,15 @@ public sealed class BrowserServices : IDisposable
     public ThemeService Theme { get; }
     public DownloadController Downloads { get; }
 
+    /// <summary>The profile this window runs. Throwaway profiles (smoke test, screenshots) have no registry.</summary>
+    public DogBrowser.Core.Profiles.ProfileInfo Profile { get; set; } = new(DogBrowser.Core.Profiles.ProfileRegistry.DefaultId, "Pessoal");
+
+    public DogBrowser.Core.Profiles.ProfileRegistry? Profiles { get; init; }
+
+    /// <summary>%LOCALAPPDATA%\DogBrowser, where every profile and profiles.json live.</summary>
+    public static string DataRoot =>
+        Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData), "DogBrowser");
+
     /// <summary>Screenshot mode only: a folder served as https://demo.dogbrowser/.</summary>
     public string? DemoFolder { get; init; }
     public CoreWebView2Environment? Environment { get; private set; }
