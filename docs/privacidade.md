@@ -1,0 +1,23 @@
+# Privacidade
+
+O Dog Browser **não tem telemetria** e não envia dados a nenhum servidor do projeto. Não existe servidor do projeto.
+
+## Com quem o Dog se conecta
+
+| Destino | Quando | O que vai | Como desligar |
+|---|---|---|---|
+| Os sites que você abre | Quando você abre | O que qualquer navegador manda | — |
+| easylist.to, ublockorigin.github.io, raw.githubusercontent.com | Uma vez por dia | Um pedido simples para baixar as listas de bloqueio | Desligar o bloqueador (Menu) |
+| api.github.com e github.com | Uma vez por dia | Um pedido simples pelo último release, sem identificador | Menu > Procurar atualizações ao abrir |
+
+Como em qualquer site, o servidor vê o seu endereço IP. Nenhum id seu, do computador ou do perfil vai junto.
+
+## Sincronização
+
+Desligada até você ligar. Ligada, ela só grava arquivos numa pasta do seu computador que você escolhe. Quem leva esses arquivos para a nuvem é o seu app de nuvem (Google Drive, OneDrive, Dropbox), sob a conta e as regras dele. Veja [Sincronização](sincronizacao.md).
+
+## Dados locais
+
+Farejadas, histórico, lista de downloads, configurações e cookies dos sites ficam em `%LOCALAPPDATA%\DogBrowser`. O histórico fica 90 dias e as páginas fechadas, 30 dias. Desinstalar não apaga essa pasta.
+
+O texto que o instalador mostra está em [`installer/privacidade.txt`](../installer/privacidade.txt).
