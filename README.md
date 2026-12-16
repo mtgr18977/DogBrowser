@@ -1,6 +1,6 @@
 # Dog Browser 🐕
 
-Um browser nativo para Windows sem abas: toda a navegação vive numa árvore de páginas na barra lateral, as **farejadas**. Cada link aberto vira uma página logo abaixo da página de onde veio, então o histórico é a própria forma da árvore. Bloqueio de anúncios nativo com EasyList, EasyPrivacy e as listas do uBlock Origin.
+Um browser nativo para Windows e macOS sem abas: toda a navegação vive numa árvore de páginas na barra lateral, as **farejadas**. Cada link aberto vira uma página logo abaixo da página de onde veio, então o histórico é a própria forma da árvore. Bloqueio de anúncios nativo com EasyList, EasyPrivacy e as listas do uBlock Origin.
 
 > Status: MVP em construção. Veja a [Wiki do projeto](docs/README.md) e o [plano de implementação](https://claude.ai/artifact/VaDYybm8vsGpyNQ3Q4XKjB).
 
@@ -8,7 +8,9 @@ Um browser nativo para Windows sem abas: toda a navegação vive numa árvore de
 
 Cada PR mesclado na `main` gera um [Release](https://github.com/mtgr18977/DogBrowser/releases) com o instalador (`DogBrowser-Setup-…-x64.exe` ou `-arm64.exe`) e zips portáteis, tudo compilado no Actions. O instalador não pede administrador: instala em `%LOCALAPPDATA%\Programs\Dog Browser`, cria o atalho no Menu Iniciar e aparece em Aplicativos instalados para desinstalar. Seus dados ficam em `%LOCALAPPDATA%\DogBrowser` e sobrevivem a atualizações.
 
-O app instalado procura versão nova uma vez por dia. Quando há, aparece um aviso discreto na barra lateral; "Atualizar" baixa o instalador do release, instala por cima e reabre o Dog. Também dá para procurar na hora em Menu > Procurar atualizações agora.
+No Mac, baixe o `DogBrowser-…-macOS.dmg` do mesmo release e arraste o Dog Browser para Aplicativos. Ele roda em Apple silicon e Intel, no macOS 13 ou mais novo. Enquanto o app não tiver assinatura da Apple, o macOS pede uma liberação na primeira vez: Ajustes do Sistema > Privacidade e Segurança > "Abrir Mesmo Assim". Veja [Dog Browser no Mac](docs/macos.md).
+
+O app instalado no Windows procura versão nova uma vez por dia. Quando há, aparece um aviso discreto na barra lateral; "Atualizar" baixa o instalador do release, instala por cima e reabre o Dog. Também dá para procurar na hora em Menu > Procurar atualizações agora.
 
 ## Como usar
 
@@ -86,6 +88,15 @@ dotnet publish src/DogBrowser.App -c Release -r win-x64 -p:Platform=x64 -o publi
 ```
 
 O CI (GitHub Actions) compila para x64 e ARM64 e publica o app pronto como artefato de cada execução.
+
+No Mac (Xcode 16 ou mais novo):
+
+```bash
+cd mac
+swift test
+scripts/build-app.sh 0.1.0      # gera "mac/dist/Dog Browser.app" universal
+scripts/make-dmg.sh 0.1.0       # gera mac/dist/DogBrowser-0.1.0-macOS.dmg
+```
 
 Os dados ficam em `%LOCALAPPDATA%\DogBrowser\Default` (árvore em `dog.db`, perfil do WebView2, listas de bloqueio).
 
