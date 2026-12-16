@@ -81,6 +81,9 @@ public sealed class BrowserServices : IDisposable
     {
         Adblock.Enabled = enabled;
         Db.SetSetting("adblock.enabled", enabled ? "true" : "false");
+        // Turned back on after days off: bring the lists up to date.
+        if (enabled)
+            _ = Adblock.StartAsync();
     }
 
     public void Dispose()

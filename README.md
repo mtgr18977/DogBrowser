@@ -18,11 +18,16 @@ Cada PR mesclado na `main` gera um [Release](https://github.com/mtgr18977/DogBro
 | Abrir link ao lado (side trail) | `Shift+clique` |
 | Abrir link em segundo plano | `Ctrl+clique` ou botão do meio |
 | Duplicar página já aberta | `Alt+clique` (sem isso, o Dog foca a página que já existe) |
-| Fechar página e as de baixo | `Ctrl+W`, ou `Del` na árvore |
+| Fechar página e as de baixo | `Ctrl+W`, `Del` na árvore, clique com a rodinha no item ou o botão redondo que aparece ao passar o mouse |
+| Voltar | Botão ← ou `Alt+←`. Sem histórico na página, vai para a página de onde ela veio (`Alt+↑`) |
+| Recarregar | Botão ↻, `F5` ou `Ctrl+R` |
+| Buscar nas farejadas | Lupa no cabeçalho ou `Ctrl+Shift+F`. Ignora acentos; `↑`/`↓` e `Enter` abrem; acha páginas fechadas também |
+| Próxima / anterior página | `Ctrl+Tab` / `Ctrl+Shift+Tab` (ou `Ctrl+PgDn` / `Ctrl+PgUp`), na ordem da árvore |
 | Desfazer fechamento | `Ctrl+Shift+T` (fica guardado por 30 dias) |
 | Nova farejada | `Ctrl+Shift+N` |
 | Esconder a barra lateral | `Ctrl+Shift+B` |
 | Renomear, emoji, copiar como Markdown, regras do site | Clique direito no item da árvore |
+| Todos os atalhos | `F1` ou Menu > Atalhos de teclado |
 
 Em web apps (Gmail, Fastmail, Claude, YouTube, Google Docs…) cliques comuns ficam na mesma página, como num app; `Ctrl+clique` ainda cria uma página nova. Isso é configurável por site no menu de contexto.
 
@@ -57,8 +62,22 @@ O CI (GitHub Actions) compila para x64 e ARM64 e publica o app pronto como artef
 
 Os dados ficam em `%LOCALAPPDATA%\DogBrowser\Default` (árvore em `dog.db`, perfil do WebView2, listas de bloqueio).
 
+## Licença
+
+O código do Dog Browser é distribuído sob a [licença MIT](LICENSE).
+
+## Política de assinatura de código
+
+Assinatura de código gratuita fornecida por [SignPath.io](https://about.signpath.io), certificado da [SignPath Foundation](https://signpath.org).
+
+- Autores e revisores: [mtgr18977](https://github.com/mtgr18977) (dono do repositório). Contribuições de outras pessoas entram só por pull request revisado e mesclado por ele.
+- Aprovação da assinatura: [mtgr18977](https://github.com/mtgr18977). Só são assinados os instaladores compilados pelo GitHub Actions a partir da `main`.
+
+**Privacidade:** o Dog Browser não envia dados a nenhum servidor do projeto e não tem telemetria. Fora os sites que você abre, ele só se conecta para baixar as listas de bloqueio de anúncios (listadas abaixo), uma vez por dia, dos sites de quem as publica ou de cópias delas no GitHub. A sincronização entre computadores, se você ligar, só escreve arquivos numa pasta do seu computador (por exemplo a do Google Drive).
+
 ## Licenças de terceiros
 
+- [Inno Setup](https://jrsoftware.org/isinfo.php), usado para gerar o instalador
 - [adblock-rust](https://github.com/brave/adblock-rust), Brave Software, MPL-2.0
 - [EasyList e EasyPrivacy](https://easylist.to/pages/licence.html), The EasyList authors, GPLv3 ou CC BY-SA 3.0
 - [uBlock Origin filters](https://github.com/uBlockOrigin/uAssets), GPLv3

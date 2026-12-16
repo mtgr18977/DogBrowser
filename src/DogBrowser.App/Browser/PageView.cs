@@ -85,6 +85,7 @@ public sealed class PageView : IDisposable
         core.WindowCloseRequested += (_, _) => _host.OnPageCloseRequested(this);
         core.ContainsFullScreenElementChanged += (_, _) => _host.OnFullScreenChanged(this, core.ContainsFullScreenElement);
         core.IsDocumentPlayingAudioChanged += (_, _) => _host.OnPageStateChanged(this);
+        core.HistoryChanged += (_, _) => _host.OnPageStateChanged(this);
         core.ProcessFailed += (_, e) =>
         {
             if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)
@@ -122,6 +123,7 @@ public sealed class PageView : IDisposable
 
     public void Navigate(string url) => Core?.Navigate(url);
     public void Reload() => Core?.Reload();
+    public bool CanGoBack => Core?.CanGoBack == true;
     public void GoBack() { if (Core is { CanGoBack: true } c) c.GoBack(); }
     public void GoForward() { if (Core is { CanGoForward: true } c) c.GoForward(); }
 

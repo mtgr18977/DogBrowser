@@ -102,7 +102,7 @@ jobs:
           dotnet test --project tests/DogBrowser.Core.Tests
           dotnet test --project tests/DogBrowser.Adblock.Tests
       - name: Publish app
-        run: dotnet publish src/DogBrowser.App/DogBrowser.App.csproj -c Release -r ${{ matrix.rid }} -p:Platform=${{ matrix.platform }} -o publish/${{ matrix.rid }}
+        run: dotnet publish src/DogBrowser.App/DogBrowser.App.csproj -c Release -r ${{ matrix.rid }} -p:Platform=${{ matrix.platform }} -p:Version=0.1.${{ github.run_number }} -o publish/${{ matrix.rid }}
       - name: Check the native library shipped
         shell: pwsh
         run: |
@@ -144,6 +144,28 @@ jobs:
           Start-Sleep -Seconds 3
           if (Test-Path (Join-Path $app "DogBrowser.exe")) { throw "Uninstall left DogBrowser.exe behind" }
           Write-Host "Installer OK"
+      # Code signing by SignPath Foundation, only for builds of main (the ones that become releases)
+      # and only once the SignPath project exists: set the repo variable SIGNPATH_ORGANIZATION_ID
+      # and the secret SIGNPATH_API_TOKEN. Until then the installer ships unsigned.
+      - name: Upload the unsigned installer for signing
+        id: unsigned-setup
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: DogBrowser-Setup-unsigned-${{ matrix.rid }}
+          path: dist/DogBrowser-Setup-*.exe
+          if-no-files-found: error
+      - name: Sign the installer (SignPath)
+        if: steps.unsigned-setup.outputs.artifact-id != ''
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'DogBrowser' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          github-artifact-id: ${{ steps.unsigned-setup.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: dist
       - uses: actions/upload-artifact@v4
         with:
           name: DogBrowser-Setup-${{ matrix.rid }}

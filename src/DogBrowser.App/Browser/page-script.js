@@ -124,6 +124,12 @@
             else if (ctrl && e.shiftKey && k === 't') command = 'reopen';
             else if (ctrl && e.shiftKey && k === 'n') command = 'new-trailhead';
             else if (ctrl && e.shiftKey && k === 'b') command = 'toggle-sidebar';
+            else if (ctrl && e.shiftKey && k === 'f') command = 'search-trails';
+            else if (ctrl && k === 'tab') command = e.shiftKey ? 'previous-page' : 'next-page';
+            else if (ctrl && !e.shiftKey && k === 'pagedown') command = 'next-page';
+            else if (ctrl && !e.shiftKey && k === 'pageup') command = 'previous-page';
+            else if (e.altKey && !ctrl && k === 'arrowup') command = 'parent-page';
+            else if (!ctrl && !e.altKey && !e.shiftKey && k === 'f1') command = 'shortcuts';
             if (command) {
                 e.preventDefault();
                 e.stopImmediatePropagation();
