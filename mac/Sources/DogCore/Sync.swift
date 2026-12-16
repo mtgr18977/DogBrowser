@@ -105,6 +105,7 @@ public final class FolderSync {
 
     public static let filePrefix = "dog-"
     public static let fileExtension = ".json"
+    public static let maxFileBytes = 64 * 1024 * 1024
 
     public let folder: URL
     public let deviceId: String
@@ -141,7 +142,9 @@ public final class FolderSync {
         var result = SyncResult()
         guard let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return result }
         for file in files.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) where isOtherDeviceFile(file) {
-            guard let data = try? Data(contentsOf: file), let doc = SyncDocument.parse(data), doc.deviceId != deviceId else {
+            // A real file is a few MB at most; a huge one is skipped instead of filling memory.
+            let size = (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+            guard size <= Self.maxFileBytes, let data = try? Data(contentsOf: file), let doc = SyncDocument.parse(data), doc.deviceId != deviceId else {
                 result.unreadable += 1 // being written by the cloud client, or not a sync file
                 continue
             }

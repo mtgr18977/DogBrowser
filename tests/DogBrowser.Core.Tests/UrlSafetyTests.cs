@@ -81,12 +81,25 @@ public class UrlSafetyTests
     {
         var store = new TrailStore(new InMemoryTrailRepository());
         var now = DateTimeOffset.UtcNow;
-        RemoteNode Page(string uid, string url) => new(uid, null, 1, NodeKind.Page, uid, url, null, null, null, now, null, now);
-        store.ApplyRemote([Page("a", "https://example.com"), Page("b", "file://attacker.example/share/x"), Page("c", "javascript:alert(1)")], []);
+        RemoteNode Page(string uid, string url, string? icon = null) => new(uid, null, 1, NodeKind.Page, uid, url, null, null, icon, now, null, now);
+        store.ApplyRemote([Page("a", "https://example.com", "https://example.com/favicon.ico"), Page("b", "file://attacker.example/share/x", @"file://attacker.example/share/x.ico"), Page("c", "javascript:alert(1)")], []);
 
         var byTitle = store.GetChildren(null).ToDictionary(n => n.Title);
         Assert.Equal("https://example.com", byTitle["a"].Url);
         Assert.Null(byTitle["b"].Url);
         Assert.Null(byTitle["c"].Url);
+        Assert.Equal("https://example.com/favicon.ico", byTitle["a"].FaviconUrl);
+        Assert.Null(byTitle["b"].FaviconUrl);
+    }
+
+    [Fact(Timeout = 5000)]
+    public async Task A_title_full_of_backslashes_does_not_hang_the_markdown_import()
+    {
+        // The old link pattern backtracked exponentially on "[\\\..." without a closing bracket.
+        var store = new TrailStore(new InMemoryTrailRepository());
+        var head = store.CreateTrailhead("Importado");
+        var line = "- [" + new string('\\', 40) + "x";
+        var top = await Task.Run(() => MarkdownTrails.Import(store, head.Id, line), TestContext.Current.CancellationToken);
+        Assert.Single(top);
     }
 }

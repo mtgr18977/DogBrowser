@@ -60,6 +60,7 @@ final class PageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
         lru.removeAll { $0 == id }
         observations[id] = nil
         guard let wv = liveViews.removeValue(forKey: id) else { return }
+        dialogStates[ObjectIdentifier(wv)] = nil
         wv.stopLoading()
         wv.configuration.userContentController.removeAllScriptMessageHandlers()
         wv.navigationDelegate = nil
@@ -173,7 +174,7 @@ final class PageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
             if body["option"] as? Bool == true { mods.insert(.option) }
             openLink(url, from: wv, modifiers: mods)
         case "favicon":
-            if let url = body["url"] as? String, model.trails.get(wv.nodeId) != nil {
+            if let url = body["url"] as? String, UrlSafety.isWeb(url), model.trails.get(wv.nodeId) != nil {
                 model.trails.updatePage(wv.nodeId, faviconUrl: url)
             }
         default:
@@ -317,37 +318,62 @@ final class PageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
         if alert.runModal() == .alertFirstButtonReturn { NSWorkspace.shared.open(url) }
     }
 
+    // alert/confirm/prompt are app-modal: a page looping on alert() would lock the whole
+    // browser, and reopen the loop on the next start. So, like Safari: only the page on screen
+    // may show them, and from the second one there is a box to silence the page until it navigates.
+    private struct DialogState { var count = 0; var blocked = false }
+    private var dialogStates: [ObjectIdentifier: DialogState] = [:]
+
+    private func runPageDialog(_ alert: NSAlert, for webView: WKWebView, frame: WKFrameInfo) -> NSApplication.ModalResponse? {
+        guard webView === shownView || !(webView is DogWebView) else { return nil }
+        let key = ObjectIdentifier(webView)
+        var state = dialogStates[key] ?? DialogState()
+        guard !state.blocked else { return nil }
+        state.count += 1
+        let host = frame.securityOrigin.host
+        alert.messageText = host.isEmpty ? "Esta página diz" : "\(host) diz"
+        if state.count > 1 {
+            alert.showsSuppressionButton = true
+            alert.suppressionButton?.title = "Impedir que esta página mostre mais avisos"
+        }
+        let response = alert.runModal()
+        if alert.suppressionButton?.state == .on { state.blocked = true }
+        dialogStates[key] = state
+        return response
+    }
+
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        dialogStates[ObjectIdentifier(webView)] = nil // a new document starts with a clean slate
+    }
+
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo,
                  completionHandler: @escaping () -> Void) {
         let alert = NSAlert()
-        alert.messageText = frame.securityOrigin.host
         alert.informativeText = message
         alert.addButton(withTitle: "OK")
-        alert.runModal()
+        _ = runPageDialog(alert, for: webView, frame: frame)
         completionHandler()
     }
 
     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo,
                  completionHandler: @escaping (Bool) -> Void) {
         let alert = NSAlert()
-        alert.messageText = frame.securityOrigin.host
         alert.informativeText = message
         alert.addButton(withTitle: "OK")
         alert.addButton(withTitle: "Cancelar")
-        completionHandler(alert.runModal() == .alertFirstButtonReturn)
+        completionHandler(runPageDialog(alert, for: webView, frame: frame) == .alertFirstButtonReturn)
     }
 
     func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (String?) -> Void) {
         let alert = NSAlert()
-        alert.messageText = frame.securityOrigin.host
         alert.informativeText = prompt
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
         field.stringValue = defaultText ?? ""
         alert.accessoryView = field
         alert.addButton(withTitle: "OK")
         alert.addButton(withTitle: "Cancelar")
-        completionHandler(alert.runModal() == .alertFirstButtonReturn ? field.stringValue : nil)
+        completionHandler(runPageDialog(alert, for: webView, frame: frame) == .alertFirstButtonReturn ? field.stringValue : nil)
     }
 
     func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo,

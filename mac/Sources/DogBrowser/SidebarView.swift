@@ -276,7 +276,8 @@ final class FaviconLoader: ObservableObject {
     func load(_ url: String?) {
         guard url != current else { return }
         current = url
-        guard let url, let u = URL(string: url) else { image = nil; return }
+        // Only from the web: a favicon address can come from another computer's sync file.
+        guard let url, UrlSafety.isWeb(url), let u = URL(string: url) else { image = nil; return }
         if let cached = Self.cache.object(forKey: url as NSString) { image = cached; return }
         image = nil
         Task {

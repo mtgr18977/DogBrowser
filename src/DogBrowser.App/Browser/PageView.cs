@@ -291,6 +291,8 @@ public sealed class PageView : IDisposable
                     break;
 
                 case "reader-prefs":
+                    if (!IsReaderOpen)
+                        return; // only the reading view's own panel sends this
                     var prefs = ReaderSettings.FromValues(
                         msg.GetProperty("theme").GetString(),
                         msg.GetProperty("font").GetString(),
@@ -316,8 +318,9 @@ public sealed class PageView : IDisposable
                 case "classes":
                     if (_cosmetic is not { GenericHide: false } cosmetic)
                         return;
-                    var classes = msg.GetProperty("classes").EnumerateArray().Select(x => x.GetString()!).ToList();
-                    var ids = msg.GetProperty("ids").EnumerateArray().Select(x => x.GetString()!).ToList();
+                    // Page input: cap how much one message can make the ad blocker work.
+                    var classes = msg.GetProperty("classes").EnumerateArray().Select(x => x.GetString() ?? "").Where(x => x.Length is > 0 and <= 256).Take(5000).ToList();
+                    var ids = msg.GetProperty("ids").EnumerateArray().Select(x => x.GetString() ?? "").Where(x => x.Length is > 0 and <= 256).Take(5000).ToList();
                     var selectors = _services.Adblock.GetHiddenClassIdSelectors(classes, ids, cosmetic.Exceptions);
                     if (PageScript.InsertHideRules(selectors) is { Length: > 0 } generic)
                         await sender.ExecuteScriptAsync(generic);

@@ -92,6 +92,6 @@ public static partial class MarkdownTrails
     [GeneratedRegex(@"^(?<indent>[ \t]*)(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?(?<text>.+)$")]
     private static partial Regex ListItem();
 
-    [GeneratedRegex(@"^\[(?<title>(?:\\.|[^\]])*)\]\((?<url>[^)\s]+)\)")]
+    [GeneratedRegex(@"^\[(?<title>(?:\\.|[^\]\\])*)\]\((?<url>[^)\s]+)\)")]
     private static partial Regex Link();
 }

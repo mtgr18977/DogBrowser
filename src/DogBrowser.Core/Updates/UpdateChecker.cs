@@ -120,10 +120,11 @@ public sealed partial class UpdateChecker(HttpClient http, string repository = U
             throw new InvalidDataException("O download do instalador veio incompleto.");
         }
         // The setup runs with the user's rights: never run a file that is not the one GitHub published.
-        if (update.Sha256 is { } expected && !string.Equals(expected, actualSha256, StringComparison.OrdinalIgnoreCase))
+        // GitHub gives a digest for every asset; a release without one is not installed.
+        if (update.Sha256 is not { } expected || !string.Equals(expected, actualSha256, StringComparison.OrdinalIgnoreCase))
         {
             File.Delete(temp);
-            throw new InvalidDataException("O instalador baixado não confere com o publicado no GitHub (SHA-256 diferente).");
+            throw new InvalidDataException("Não foi possível conferir o instalador baixado com o publicado no GitHub (SHA-256).");
         }
         File.Move(temp, path, overwrite: true);
         return path;
