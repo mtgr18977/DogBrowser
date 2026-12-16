@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Builds "Dog Browser.app" (universal: Apple silicon + Intel) into mac/dist.
+# Usage: scripts/build-app.sh <version> [build-number]
+# Signing: set MACOS_SIGN_IDENTITY (e.g. "Developer ID Application: Name (TEAMID)") to sign with
+# the hardened runtime, ready for notarization. Without it the app is signed ad hoc, which runs
+# on any Mac once the user allows it in Privacy & Security.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+VERSION="${1:-0.0.0}"
+BUILD="${2:-${VERSION##*.}}"
+APP="dist/Dog Browser.app"
+
+swift build -c release --arch arm64 --arch x86_64 --product DogBrowser
+BIN="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/DogBrowser"
+
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp "$BIN" "$APP/Contents/MacOS/DogBrowser"
+sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD/" Resources/Info.plist > "$APP/Contents/Info.plist"
+printf 'APPL????' > "$APP/Contents/PkgInfo"
+
+# App icon from the 1024 px PNG.
+ICONSET="$(mktemp -d)/AppIcon.iconset"
+mkdir -p "$ICONSET"
+for size in 16 32 128 256 512; do
+  sips -z $size $size Resources/AppIcon.png --out "$ICONSET/icon_${size}x${size}.png" >/dev/null
+  sips -z $((size * 2)) $((size * 2)) Resources/AppIcon.png --out "$ICONSET/icon_${size}x${size}@2x.png" >/dev/null
+done
+iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
+
+if [[ -n "${MACOS_SIGN_IDENTITY:-}" ]]; then
+  codesign --force --options runtime --timestamp --entitlements Resources/DogBrowser.entitlements \
+    --sign "$MACOS_SIGN_IDENTITY" "$APP"
+else
+  codesign --force --sign - --entitlements Resources/DogBrowser.entitlements "$APP"
+fi
+codesign --verify --strict --verbose=2 "$APP"
+lipo -info "$APP/Contents/MacOS/DogBrowser"
+echo "Built $APP ($VERSION)"

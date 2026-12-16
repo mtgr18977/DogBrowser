@@ -1,0 +1,342 @@
+import AppKit
+import Combine
+import DogCore
+import SwiftUI
+import WebKit
+
+/// One visible row of the sidebar tree: a snapshot, so SwiftUI notices every change.
+struct TreeRow: Identifiable, Equatable {
+    let id: Int64
+    let kind: NodeKind
+    let title: String
+    let url: String?
+    let faviconUrl: String?
+    let depth: Int
+    let hasChildren: Bool
+    let isExpanded: Bool
+}
+
+/// The app's state and every user action. Everything runs on the main thread, like on Windows.
+@MainActor
+final class BrowserModel: ObservableObject {
+    let dataDir: URL
+    let db: SqliteStore
+    let trails: TrailStore
+    let sites: SiteRuleSet
+    let router: NavigationRouter
+    let deviceId: String
+    lazy var pages = PageController(model: self)
+    lazy var adblock = Adblocker(model: self)
+    lazy var sync = SyncController(model: self)
+
+    @Published private(set) var rows: [TreeRow] = []
+    @Published var currentId: Int64?
+    @Published var expanded: Set<Int64> = []
+    @Published var appearance: AppearanceSettings
+    @Published var searchText = ""
+    @Published var commandBoxVisible = false
+    @Published var commandText = ""
+    @Published var renamingId: Int64?
+    @Published var historyVisible = false
+    @Published var toast: String?
+    @Published var sidebarVisibility: NavigationSplitViewVisibility = .all
+
+    // The current page, for the toolbar.
+    @Published var pageUrl = ""
+    @Published var pageTitle = ""
+    @Published var canGoBack = false
+    @Published var canGoForward = false
+    @Published var isLoading = false
+    @Published var progress: Double = 0
+
+    private var saveStateWork: DispatchWorkItem?
+    private var toastWork: DispatchWorkItem?
+
+    init(dataDir: URL) throws {
+        self.dataDir = dataDir
+        db = try SqliteStore(path: dataDir.appendingPathComponent("dog.db").path)
+        trails = TrailStore(repo: db)
+        sites = SiteRuleSet(userRules: db.loadSiteRules())
+        router = NavigationRouter(store: trails, rules: sites)
+        if let id = db.getSetting("sync.deviceId"), !id.isEmpty {
+            deviceId = id
+        } else {
+            deviceId = String(UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased().prefix(12))
+            db.setSetting("sync.deviceId", deviceId)
+        }
+        appearance = AppearanceSettings.load(db.getSetting)
+
+        // Closed pages older than 30 days are deleted for good, like on Windows.
+        trails.purgeClosed(before: Stamp.now().adding(seconds: -30 * 86_400))
+        db.purgeTombstones(before: Stamp.now().adding(seconds: -90 * 86_400))
+        db.purgeHistory(before: Stamp.now().adding(seconds: -90 * 86_400))
+
+        let state = db.loadWindowState(1)
+        expanded = state.expandedNodeIds
+        trails.ensureTrailhead()
+        if let cur = state.currentNodeId, trails.get(cur)?.isOpen == true {
+            currentId = cur
+        } else {
+            currentId = trails.ensureTrailhead().id
+        }
+
+        sites.onChange = { [weak self] rule in self?.db.saveSiteRule(rule) }
+        trails.onChange { [weak self] change in self?.treeChanged(change) }
+        trails.onReload { [weak self] in self?.treeReloaded() }
+        rebuildRows()
+    }
+
+    /// Where profiles live: ~/Library/Application Support/DogBrowser.
+    nonisolated static var defaultDataDir: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("DogBrowser")
+    }
+
+    private var started = false
+
+    func start() {
+        guard !started else { return }
+        started = true
+        applyAppearance()
+        adblock.start()
+        sync.start()
+        if let cur = currentId { select(cur) }
+    }
+
+    // MARK: tree
+
+    func rebuildRows() {
+        var out: [TreeRow] = []
+        func walk(_ parent: Int64?, _ depth: Int) {
+            for n in trails.children(of: parent) {
+                let kids = !trails.children(of: n.id).isEmpty
+                let open = expanded.contains(n.id)
+                out.append(TreeRow(id: n.id, kind: n.kind, title: n.displayTitle, url: n.url, faviconUrl: n.faviconUrl,
+                                   depth: depth, hasChildren: kids, isExpanded: open))
+                if kids && open { walk(n.id, depth + 1) }
+            }
+        }
+        walk(nil, 0)
+        if out != rows { rows = out }
+    }
+
+    var searchResults: [TrailSearchResult] { TrailSearch.search(trails, searchText, max: 60) }
+
+    private func treeChanged(_ change: TrailChange) {
+        if change.kind == .added, let p = change.node.parentId { expanded.insert(p) }
+        rebuildRows()
+        if change.node.id == currentId { refreshPageInfo() }
+        sync.schedulePush()
+    }
+
+    private func treeReloaded() {
+        for (id, _) in pages.liveViews where trails.get(id)?.isOpen != true { pages.drop(id) }
+        if let cur = currentId, trails.get(cur)?.isOpen != true {
+            currentId = trails.ensureTrailhead().id
+        }
+        rebuildRows()
+    }
+
+    func toggleExpanded(_ id: Int64) {
+        if expanded.contains(id) { expanded.remove(id) } else { expanded.insert(id) }
+        rebuildRows()
+        scheduleSaveState()
+    }
+
+    /// Shows a node: a page gets its web view (created and loaded if needed).
+    func select(_ id: Int64) {
+        guard let node = trails.get(id), node.isOpen else { return }
+        currentId = id
+        // Make sure the row is visible.
+        for a in trails.ancestors(of: id) where !expanded.contains(a.id) { expanded.insert(a.id) }
+        rebuildRows()
+        if node.kind == .page {
+            pages.show(node)
+            trails.markVisited(id)
+        }
+        refreshPageInfo()
+        scheduleSaveState()
+    }
+
+    var currentNode: TrailNode? { currentId.flatMap(trails.get) }
+
+    var currentTrailheadId: Int64? { currentId.flatMap { trails.trailhead(of: $0)?.id } }
+
+    func refreshPageInfo() {
+        let wv = currentId.flatMap { pages.liveViews[$0] }
+        pageUrl = wv?.url?.absoluteString ?? currentNode?.url ?? ""
+        pageTitle = currentNode?.displayTitle ?? ""
+        canGoBack = wv?.canGoBack ?? false
+        canGoForward = wv?.canGoForward ?? false
+        isLoading = wv?.isLoading ?? false
+        progress = wv?.estimatedProgress ?? 0
+    }
+
+    private func scheduleSaveState() {
+        saveStateWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.saveState() }
+        saveStateWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: work)
+    }
+
+    func saveState() {
+        db.saveWindowState(WindowState(windowId: 1, expandedNodeIds: expanded.filter { trails.get($0) != nil }, currentNodeId: currentId))
+    }
+
+    // MARK: actions
+
+    func openCommandBox(prefill: String = "") {
+        commandText = prefill
+        commandBoxVisible = true
+    }
+
+    /// The address box: a URL or a search becomes a new page at the end of the current farejada.
+    func navigate(typed text: String) {
+        commandBoxVisible = false
+        let url = CommandParser.toUrl(text, searchTemplate: searchTemplate)
+        if let node = router.route(NavigationRequest(targetUrl: url, sourceNodeId: nil, origin: .typed, currentTrailheadId: currentTrailheadId)) {
+            select(node.id)
+        }
+    }
+
+    var searchTemplate: String {
+        get { db.getSetting("search.template") ?? CommandParser.defaultSearchTemplate }
+        set { db.setSetting("search.template", newValue); objectWillChange.send() }
+    }
+
+    func newTrailhead() {
+        let head = trails.createTrailhead(title: "Nova farejada")
+        select(head.id)
+        renamingId = head.id
+    }
+
+    func newFolder() {
+        let f = trails.createFolder(title: "Nova pasta")
+        renamingId = f.id
+    }
+
+    func close(_ id: Int64) {
+        guard trails.get(id) != nil else { return }
+        let next = id == currentId || trails.ancestors(of: currentId ?? -1).contains(where: { $0.id == id })
+            ? trails.suggestFocusAfterClose(id) : nil
+        let closed = trails.close(id)
+        for n in closed { pages.drop(n.id) }
+        if let next { select(next.id) } else if currentId.flatMap(trails.get)?.isOpen != true { select(trails.ensureTrailhead().id) }
+        showToast(closed.count > 1 ? "\(closed.count) páginas fechadas. ⇧⌘T reabre." : "Página fechada. ⇧⌘T reabre.")
+    }
+
+    func closeCurrent() { if let id = currentId { close(id) } }
+
+    func reopenLastClosed() {
+        if let node = trails.reopenLastClosed() { select(node.id) }
+    }
+
+    func rename(_ id: Int64, to title: String) {
+        renamingId = nil
+        let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !t.isEmpty { trails.rename(id, t) }
+    }
+
+    func moveUpDown(_ id: Int64, by delta: Int) {
+        guard let node = trails.get(id) else { return }
+        let siblings = trails.children(of: node.parentId)
+        guard let i = siblings.firstIndex(where: { $0.id == id }) else { return }
+        let target = i + delta
+        guard target >= 0, target < siblings.count else { return }
+        try? trails.move(id, to: node.parentId, index: target)
+    }
+
+    func nextPage(backwards: Bool) {
+        if let n = trails.nextOpenPage(after: currentId, backwards: backwards) { select(n.id) }
+    }
+
+    func parentPage() {
+        if let id = currentId, let p = trails.parentPage(of: id) { select(p.id) }
+    }
+
+    func goBack() { currentId.flatMap { pages.liveViews[$0] }?.goBack() }
+    func goForward() { currentId.flatMap { pages.liveViews[$0] }?.goForward() }
+    func reload() {
+        guard let id = currentId else { return }
+        if let wv = pages.liveViews[id] { wv.reload() } else if let n = trails.get(id), n.kind == .page { pages.show(n) }
+    }
+    func stopLoading() { currentId.flatMap { pages.liveViews[$0] }?.stopLoading() }
+
+    func zoom(_ factor: Double?) {
+        guard let wv = currentId.flatMap({ pages.liveViews[$0] }) else { return }
+        wv.pageZoom = factor.map { min(max(wv.pageZoom * $0, 0.3), 3) } ?? 1
+    }
+
+    // MARK: per-site rules (toolbar menu)
+
+    var currentSiteRule: SiteRule { sites.rule(for: pageUrl) }
+
+    func updateCurrentSite(_ change: (inout SiteRule) -> Void) {
+        guard let host = UrlNormalizer.hostOf(pageUrl) else { return }
+        var rule = sites.rule(for: host)
+        if rule.domain != host && rule.updatedAt.isZero { rule = SiteRule(domain: host, linksInPlace: rule.linksInPlace, adblockPaused: rule.adblockPaused, popupPolicy: rule.popupPolicy) }
+        change(&rule)
+        sites.set(rule)
+        objectWillChange.send()
+        pages.siteRulesChanged()
+        sync.schedulePush()
+        reload()
+    }
+
+    // MARK: appearance
+
+    func setAppearance(_ a: AppearanceSettings) {
+        appearance = a
+        a.save { db.setSetting($0, $1) }
+        applyAppearance()
+        sync.schedulePush()
+    }
+
+    func applyAppearance() {
+        switch appearance.theme {
+        case .system: NSApp.appearance = nil
+        case .light: NSApp.appearance = NSAppearance(named: .aqua)
+        case .dark: NSApp.appearance = NSAppearance(named: .darkAqua)
+        }
+        pages.applyAppearance()
+    }
+
+    /// A synced or imported setting changed outside the settings window.
+    func settingsChangedOutside() {
+        let a = AppearanceSettings.load(db.getSetting)
+        if a != appearance {
+            appearance = a
+            applyAppearance()
+        }
+        adblock.enabledChanged()
+        objectWillChange.send()
+    }
+
+    var systemIsDark: Bool { NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua }
+
+    // MARK: .conf
+
+    func exportConf(to url: URL) throws {
+        let text = DogConfig.export(getSetting: db.getSetting, userRules: sites.userRules, profileName: Host.current().localizedName)
+        try text.write(to: url, atomically: true, encoding: .utf8)
+    }
+
+    func importConf(from url: URL) throws -> [String] {
+        let data = DogConfig.parse(try String(contentsOf: url, encoding: .utf8))
+        for (k, v) in data.settings { db.setSetting(k, v) }
+        for r in data.sites { sites.set(r) }
+        pages.siteRulesChanged()
+        settingsChangedOutside()
+        sync.schedulePush()
+        return data.warnings
+    }
+
+    // MARK: feedback
+
+    func showToast(_ text: String) {
+        toast = text
+        toastWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.toast = nil }
+        toastWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: work)
+    }
+}

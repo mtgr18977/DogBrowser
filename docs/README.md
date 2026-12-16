@@ -1,6 +1,6 @@
 # Wiki do Dog Browser 🐕
 
-O Dog Browser é um navegador nativo para Windows sem abas. Toda a navegação vive numa árvore de páginas na barra lateral, as **farejadas**: cada link aberto vira uma página logo abaixo da página de onde veio, então o histórico é a própria forma da árvore. Ele traz bloqueio de anúncios nativo, temas, perfis e sincronização entre computadores por uma pasta do Google Drive.
+O Dog Browser é um navegador nativo para Windows e macOS sem abas. Toda a navegação vive numa árvore de páginas na barra lateral, as **farejadas**: cada link aberto vira uma página logo abaixo da página de onde veio, então o histórico é a própria forma da árvore. Ele traz bloqueio de anúncios nativo, temas, perfis e sincronização entre computadores por uma pasta do Google Drive.
 
 O código é aberto, sob a [licença MIT](../LICENSE).
 
@@ -18,6 +18,7 @@ O código é aberto, sob a [licença MIT](../LICENSE).
 | [Favoritos, histórico e downloads](favoritos-historico-downloads.md) | Importar favoritos, Markdown, histórico e gerenciador de downloads |
 | [Instalação e atualizações](instalacao-e-atualizacoes.md) | Instalador, releases, atualização automática, onde ficam os dados |
 | [Privacidade](privacidade.md) | Com quem o Dog conversa (quase ninguém) |
+| [Dog Browser no Mac](macos.md) | Instalar o .dmg, o que é igual e o que muda no Mac, assinatura da Apple |
 | [Arquitetura](arquitetura.md) | .NET 10, WinUI 3, WebView2, SQLite, Rust, e como as peças se encaixam |
 | [Compilar e contribuir](compilar-e-contribuir.md) | Pré-requisitos, comandos, testes, CI e como mandar um PR |
 | [Licença, créditos e referências](licenca-e-creditos.md) | MIT, licenças de terceiros e o que inspirou o projeto |
@@ -26,8 +27,8 @@ O código é aberto, sob a [licença MIT](../LICENSE).
 
 | | |
 |---|---|
-| Sistema | Windows 10 1809 ou mais novo, Windows 11 (x64 e ARM64) |
-| Motor das páginas | Microsoft Edge WebView2 (Chromium) |
+| Sistema | Windows 10 1809 ou mais novo, Windows 11 (x64 e ARM64); macOS 13 ou mais novo (Apple silicon e Intel) |
+| Motor das páginas | Microsoft Edge WebView2 (Chromium) no Windows, WebKit (o do Safari) no Mac |
 | Interface | WinUI 3 (Windows App SDK), C# / .NET 10 |
 | Dados locais | SQLite (`dog.db`) |
 | Bloqueador | [adblock-rust](https://github.com/brave/adblock-rust) da Brave, numa DLL em Rust |
