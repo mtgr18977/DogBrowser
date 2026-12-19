@@ -98,7 +98,7 @@ public partial class App : Application
             return;
         }
 
-        if (UrlFromArguments(commandLine) is { } url)
+        if (DogBrowser.Core.Navigation.LaunchArgs.UrlFrom(commandLine) is { } url)
             _window.OpenFromOutside(url);
 
         // A second launch (e.g. a link from another app) is redirected here.
@@ -107,7 +107,7 @@ public partial class App : Application
             var target = e.Kind switch
             {
                 ExtendedActivationKind.Launch when e.Data is Windows.ApplicationModel.Activation.ILaunchActivatedEventArgs l
-                    => UrlFromArguments(SplitArgs(l.Arguments)),
+                    => DogBrowser.Core.Navigation.LaunchArgs.UrlFrom(DogBrowser.Core.Navigation.LaunchArgs.Split(l.Arguments)),
                 ExtendedActivationKind.Protocol when e.Data is Windows.ApplicationModel.Activation.IProtocolActivatedEventArgs p
                     => p.Uri.ToString(),
                 _ => null,
@@ -168,13 +168,4 @@ public partial class App : Application
         try { File.WriteAllText(_smokeFile!, result); } catch { }
         Exit();
     }
-
-    private static string? UrlFromArguments(IEnumerable<string> args) =>
-        args.Select(a => a.Trim('"')).FirstOrDefault(a =>
-            a.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
-            a.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
-            (a.EndsWith(".html", StringComparison.OrdinalIgnoreCase) && File.Exists(a)));
-
-    private static IEnumerable<string> SplitArgs(string? commandLine) =>
-        (commandLine ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
 }
