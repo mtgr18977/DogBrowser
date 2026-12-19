@@ -1758,6 +1758,7 @@ public sealed partial class MainWindow : Window, IPageHost
 
     private void MainMenu_Opening(object sender, object e)
     {
+        DefaultBrowserItem.Text = IsDefaultBrowser() ? "O Dog é o navegador padrão ✓" : "Tornar o Dog o navegador padrão…";
         ProfilesMenu.Text = $"Perfil: {_s.Profile.DisplayName}";
         ProfilesMenu.Items.Clear();
         if (_s.Profiles is { } registry)
@@ -1987,6 +1988,51 @@ public sealed partial class MainWindow : Window, IPageHost
         picker.FileTypeFilter.Add(DogBrowser.Core.Config.DogConfig.FileExtension);
         picker.FileTypeFilter.Add("*");
         return (await picker.PickSingleFileAsync())?.Path;
+    }
+
+    // ---------------------------------------------------------------- default browser
+
+    private static bool IsDefaultBrowser()
+    {
+        try { return DefaultBrowser.IsDefault(); }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return false; }
+    }
+
+    private async void DefaultBrowser_Click(object sender, RoutedEventArgs e)
+    {
+        if (IsDefaultBrowser())
+        {
+            await ShowMessageAsync("Navegador padrão",
+                "O Dog já abre os links de outros apps e os arquivos .html.\n\n" +
+                "Para trocar, vá em Configurações > Aplicativos > Aplicativos padrão e escolha outro navegador.");
+            return;
+        }
+        var dialog = new ContentDialog
+        {
+            XamlRoot = Content.XamlRoot,
+            Title = "Tornar o Dog o navegador padrão",
+            Content = new TextBlock
+            {
+                Text = "O Windows pede que você confirme a troca nas Configurações.\n\n" +
+                       "Na tela que vai abrir, clique em \"Definir padrão\" no alto, ao lado de Dog Browser. " +
+                       "Pronto: links de outros apps (e-mail, Teams, WhatsApp) e arquivos .html passam a abrir no Dog.",
+                TextWrapping = TextWrapping.Wrap,
+            },
+            PrimaryButtonText = "Abrir Configurações",
+            CloseButtonText = "Agora não",
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+            return;
+        try
+        {
+            DefaultBrowser.OpenSettings();
+        }
+        catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException or System.ComponentModel.Win32Exception)
+        {
+            await ShowMessageAsync("Navegador padrão", $"Não consegui abrir as Configurações: {ex.Message}\n\n" +
+                "Abra à mão: Configurações > Aplicativos > Aplicativos padrão > Dog Browser > Definir padrão.");
+        }
     }
 
     private async Task ShowMessageAsync(string title, string text) =>

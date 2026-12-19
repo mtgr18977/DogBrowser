@@ -45,6 +45,26 @@ Os instaladores compilados a partir da `main` são assinados via [SignPath.io](h
 - A versão portátil (zip) não se atualiza sozinha: baixe o zip novo.
 - Versões anteriores à primeira com atualização automática precisam ser atualizadas à mão uma vez.
 
+## Dog como navegador padrão
+
+O instalador registra o Dog no Windows como navegador (links `http`/`https` e arquivos `.htm`, `.html`, `.shtml`, `.xht`, `.xhtml`). O Windows não deixa nenhum app se tornar padrão sozinho: você confirma uma vez nas Configurações.
+
+| Passo | O que fazer |
+|---|---|
+| 1 | No Dog, Menu (⋯) > **Tornar o Dog o navegador padrão…** > **Abrir Configurações** |
+| 2 | Na tela **Aplicativos padrão > Dog Browser**, clique em **Definir padrão**, no alto |
+| 3 | Pronto: links de outros apps e arquivos `.html` abrem no Dog, numa farejada nova |
+
+Sem o Dog aberto, o caminho é Configurações > Aplicativos > Aplicativos padrão > Dog Browser > Definir padrão. No Windows 10, em Aplicativos padrão > **Navegador da Web**, escolha Dog Browser.
+
+| Detalhe | |
+|---|---|
+| Versão portátil (zip) | O item do menu registra o Dog para o seu usuário, apontando para o `DogBrowser.exe` de onde ele está rodando |
+| Dog já aberto | O link vai para a janela aberta, em vez de abrir outra |
+| Perfis | Links de outros apps abrem no perfil padrão |
+| Arquivos em pastas de rede (`\\servidor\...`) | São ignorados, para o Windows não mandar sua senha a outro computador |
+| Desinstalar | Tira o registro; o Windows volta a usar outro navegador |
+
 ## Onde ficam os dados
 
 ```
