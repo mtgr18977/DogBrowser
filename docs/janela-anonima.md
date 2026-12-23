@@ -29,6 +29,7 @@ Enquanto a janela está aberta, esses dados ficam só na memória: o Dog não os
 - Ela começa com o tema, a busca, o bloqueador e as regras de site do perfil de onde foi aberta.
 - No Windows e no Mac, a árvore não mostra os ícones dos sites, porque eles passam por um cache em disco.
 - No Mac, tema e bloqueador se mudam nos Ajustes da janela normal.
+- No Linux, ela pode preencher as [senhas](linux.md#senhas) guardadas no perfil, se você deixar, mas não guarda nenhuma.
 - Ela não sincroniza, não usa o `.conf` e não procura atualizações.
 - O bloqueador usa as mesmas listas da janela normal e pode atualizá-las.
 

@@ -245,6 +245,7 @@ class Web(QObject):
         on = self.blocker.enabled
         config = json.dumps({"linksInPlace": self.sites.links_in_place_domains, "adblock": on, "generic": on})
         source = self._channel_library + _TRANSPORT + data_text("page-script.js").replace("__DOG_CONFIG__", config)
+        source += "\n" + data_text("logins.js")
         _remove_scripts(self.profile.scripts(), "dog")
         self.profile.scripts().insert(_script("dog", source))
 
@@ -411,6 +412,7 @@ class PageView(QWebEngineView):
     state_changed = Signal(object)
     close_requested = Signal(object)
     reader_prefs_changed = Signal(dict)
+    login_message = Signal(object, dict)
 
     def __init__(self, node_id: int, web: Web, trails, parent=None):
         super().__init__(parent)
@@ -535,6 +537,8 @@ class PageView(QWebEngineView):
                 self.state_changed.emit(self)
             case "reader-prefs" if self.reader_open:
                 self.reader_prefs_changed.emit(reader_prefs(m))
+            case "login-form" | "login-sent":
+                self.login_message.emit(self, m)
             # "command" is left out on purpose: the window's own shortcuts get those keys before the page does.
 
     def _hide_generic(self, classes, ids) -> None:
@@ -544,6 +548,11 @@ class PageView(QWebEngineView):
             return
         if code := self.web.generic_hide_rules(self.address, classes, ids):
             self.web_page.runJavaScript(code, OUR_WORLD.value)
+
+    def run_login_script(self, origin: str, username: str, password: str) -> None:
+        arguments = ", ".join(json.dumps(x) for x in (origin, username, password))
+        self.web_page.runJavaScript(f"window.__dogFill && window.__dogFill({arguments})", OUR_WORLD.value)
+        self.setFocus()
 
     # ---- reading mode ----
 
