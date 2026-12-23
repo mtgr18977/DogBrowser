@@ -33,17 +33,16 @@ Para ARM64, troque `win-x64` por `win-arm64` e `x64` por `ARM64`, e compile o Ru
 
 ### Scriptlets e recursos do bloqueador (opcional)
 
-Sem `scriptlets.json` o Dog funciona, mas os anúncios de vídeo do YouTube voltam. Para gerar esse arquivo e baixar os recursos da Brave:
+Sem `scriptlets.json` o Dog funciona, mas os anúncios de vídeo do YouTube voltam, e as regras de redirecionamento só bloqueiam. Para gerar:
 
 ```bash
 git clone --depth 1 --branch 1.77.4 --filter=blob:none --sparse https://github.com/gorhill/uBlock.git ublock
-git -C ublock sparse-checkout set src/js/resources
+git -C ublock sparse-checkout set src/js/resources src/web_accessible_resources
 mkdir -p build
-node tools/build-scriptlets.mjs ublock/src/js/resources/scriptlets.js build/scriptlets.json
-curl -fsSL -o build/resources.json https://raw.githubusercontent.com/brave/adblock-resources/f86113be156df2728634820d8b53fbda6d7da84f/dist/resources.json
+node tools/build-scriptlets.mjs ublock build/scriptlets.json
 ```
 
-O `publish` copia `build/scriptlets.json` e `build/resources.json` para perto do executável. As versões são as que estão em `UBO_TAG` e `BRAVE_RESOURCES_COMMIT`, no [`build.yml`](../.github/workflows/build.yml).
+O `publish` copia `build/scriptlets.json` para perto do executável. A versão do uBlock Origin é a que está em `UBO_TAG`, no [`build.yml`](../.github/workflows/build.yml).
 
 ### Instalador (opcional)
 

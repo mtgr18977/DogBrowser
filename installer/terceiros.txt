@@ -5,7 +5,8 @@ O código do Dog Browser é MIT (veja LICENSE). Estes componentes vêm junto
 com o app e continuam sob as licenças deles:
 
 scriptlets.json
-  Scriptlets do uBlock Origin (https://github.com/gorhill/uBlock),
+  Scriptlets e recursos neutros do uBlock Origin
+  (https://github.com/gorhill/uBlock),
   Copyright (C) Raymond Hill e contribuidores. Licença GPLv3:
   https://www.gnu.org/licenses/gpl-3.0.html
   Código-fonte: a versão usada está fixada no build do Dog
@@ -13,14 +14,6 @@ scriptlets.json
   tools/build-scriptlets.mjs, em https://github.com/mtgr18977/DogBrowser.
   O arquivo é carregado pelo bloqueador como dado; ele não faz parte do
   código MIT do Dog.
-
-resources.json
-  Brave adblock resources (https://github.com/brave/adblock-resources),
-  Brave Software e contribuidores do uBlock Origin.
-  Licenças MPL-2.0 (https://mozilla.org/MPL/2.0/) e GPLv3.
-  Código-fonte: no endereço acima, na versão fixada no build do Dog
-  (BRAVE_RESOURCES_COMMIT em .github/workflows/build.yml).
-  Como o scriptlets.json, é carregado pelo bloqueador como dado.
 
 dogblock.dll
   adblock-rust (https://github.com/brave/adblock-rust), Brave Software.
