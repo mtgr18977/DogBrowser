@@ -21,6 +21,7 @@ from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequ
 from . import __version__
 from .core import conf
 from .core.profiles import Profile, Profiles
+from .core.store import Store
 from .core.sync import FolderSync
 
 log = logging.getLogger(__name__)
@@ -355,6 +356,18 @@ def open_profile(profiles: Profiles, profile: Profile, private: bool = False) ->
     """If the profile is already open, its window comes forward. A private window is always a new one."""
     started, _ = QProcess.startDetached(*relaunch(profiles, profile, private))
     return started
+
+
+def has_passwords(profiles: Profiles, profile: Profile) -> bool:
+    """Whether it ever saved one. Asking the keyring instead could make it want its password for nothing."""
+    path = profiles.data_dir(profile) / "dog.db"
+    if not path.exists():
+        return False
+    store = Store(path)
+    try:
+        return store.get_bool("passwords.used", False)
+    finally:
+        store.close()
 
 
 def delete_profile(profiles: Profiles, profile: Profile) -> None:

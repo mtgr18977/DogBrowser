@@ -20,6 +20,8 @@ Desligada até você ligar. Ligada, ela só grava arquivos numa pasta do seu com
 
 Farejadas, histórico, lista de downloads, configurações e cookies dos sites ficam só no seu computador, nas pastas listadas em [Onde ficam os dados](instalacao-e-atualizacoes.md#onde-ficam-os-dados). O histórico fica 90 dias e as páginas fechadas, 30 dias. Desinstalar não apaga esses dados.
 
+No Linux, as [senhas](linux.md#senhas) que você mandar guardar ficam no chaveiro do sistema, também só neste computador.
+
 Para navegar sem guardar nada disso, use uma [janela anônima](janela-anonima.md).
 
 O texto que o instalador do Windows mostra está em [`installer/privacidade.txt`](../installer/privacidade.txt).

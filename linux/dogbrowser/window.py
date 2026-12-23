@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
 from . import __version__, services
 from .core import bookmarks, conf, markdown, stamp, widevine
 from .core.appearance import ACCENTS, THEMES
+from .core.logins import Keyring
 from .core.profiles import Profile, Profiles
 from .core.router import Action, Origin, Request, Router
 from .core.sites import PopupPolicy, SiteRule, SiteRules
@@ -50,8 +51,9 @@ from .core.urls import (
     is_web,
     is_web_or_blank,
 )  # fmt: skip
-from .dialogs import BookmarksDialog, ProfileDialog, ShareScreenDialog
+from .dialogs import BookmarksDialog, PasswordsDialog, ProfileDialog, ShareScreenDialog
 from .panels import DownloadManager, DownloadsPanel, ElidedLabel, HistoryPanel, size_text
+from .passwords import Passwords, Vault
 from .sidebar import TreeModel, TreeView
 from .theme import Theme, icon, pixmap, swatch
 from .web import PageView, Pool, Popup, Web
@@ -72,6 +74,7 @@ SHORTCUTS = [
     ("Ctrl+Shift+F", "Buscar nas farejadas"),
     ("Ctrl+Shift+B", "Mostrar ou esconder a barra lateral"),
     ("F9", "Modo de leitura"),
+    ("Ctrl+Shift+L", "Preencher o login guardado"),
     ("Ctrl+H, Ctrl+J", "Histórico, downloads"),
     ("Ctrl++, Ctrl+-, Ctrl+0", "Zoom"),
     ("Ctrl+P", "Imprimir ou salvar em PDF"),
@@ -140,18 +143,21 @@ class AskBar(QFrame):
         self._label = QLabel(wordWrap=True, textFormat=Qt.TextFormat.PlainText)
         row.addWidget(self._label, 1)
         self._yes, self._no = QPushButton(), QPushButton("Não")
+        self._never = QPushButton()
+        self._never.clicked.connect(self._answer_never)
         self._yes.clicked.connect(lambda: self._answer(True))
         self._no.clicked.connect(lambda: self._answer(False))
+        row.addWidget(self._never)
         row.addWidget(self._no)
         row.addWidget(self._yes)
-        self._queue: list[tuple[object, str, str, object]] = []
+        self._queue: list[tuple[object, str, str, object, tuple[str, object] | None]] = []
         self.hide()
 
-    def ask(self, owner, text: str, yes: str, answer) -> None:
+    def ask(self, owner, text: str, yes: str, answer, never: tuple[str, object] | None = None) -> None:
         if sum(q[0] is owner for q in self._queue) >= 3:
             answer(False)  # a page asking over and over
             return
-        self._queue.append((owner, text, yes, answer))
+        self._queue.append((owner, text, yes, answer, never))
         self._show()
 
     def drop(self, owner) -> None:
@@ -163,12 +169,20 @@ class AskBar(QFrame):
         if self._queue:
             self._label.setText(self._queue[0][1])
             self._yes.setText(self._queue[0][2])
+            never = self._queue[0][4]
+            self._never.setText(never[0] if never else "")
+            self._never.setVisible(bool(never))
         self.setVisible(bool(self._queue))
 
     def _answer(self, ok: bool) -> None:
-        _, _, _, answer = self._queue.pop(0)
+        _, _, _, answer, _ = self._queue.pop(0)
         self._show()
         answer(ok)
+
+    def _answer_never(self) -> None:
+        never = self._queue.pop(0)[4]
+        self._show()
+        never[1]()
 
 
 class MainWindow(QMainWindow):
@@ -196,6 +210,7 @@ class MainWindow(QMainWindow):
         self.sync = services.SyncController(s.get("sync.deviceId"), self.trails, self.sites, s, self)
         self.updater = services.Updater(s, cache_dir / "update", self)
         self._devtools: QWidget | None = None
+        self._passwords_dialog: PasswordsDialog | None = None
         self._share_dialog: ShareScreenDialog | None = None
         self.has_widevine = "--widevine-path=" in os.environ.get("QTWEBENGINE_CHROMIUM_FLAGS", "")
         self._widevine_explained = False
@@ -203,6 +218,9 @@ class MainWindow(QMainWindow):
         self._sidebar_before_fullscreen = True
 
         self._build()
+        self.passwords = Passwords(Vault(Keyring(profile.id), self), s, self.ask_bar, self, private)
+        self.passwords.form_changed.connect(lambda v: v is self.view and self._refresh_page_info())
+        self.passwords.vault.failed.connect(self.notify)
         self._show_profile()
         self._shortcuts()
         self.theme.changed.connect(self._restyle)
@@ -329,7 +347,8 @@ class MainWindow(QMainWindow):
         self.lock = QLabel()
         self.site = QLabel(objectName="muted", textFormat=Qt.TextFormat.PlainText)
         self.page_title = ElidedLabel()
-        for w in (self.back_button, self.reload_button, self.reader_button):
+        self.key_button = self._button("key", "Preencher o login (Ctrl+Shift+L)", self.fill_login)
+        for w in (self.back_button, self.reload_button, self.reader_button, self.key_button):
             bar.addWidget(w)
         bar.addStretch(1)
         bar.addWidget(self.lock)
@@ -423,6 +442,7 @@ class MainWindow(QMainWindow):
             "Ctrl+Shift+F": self.toggle_search,
             "Ctrl+Shift+B": self.toggle_sidebar,
             "F9": self.toggle_reader,
+            "Ctrl+Shift+L": self.fill_login,
             "Ctrl+H": lambda: self.toggle_panel(self.history_panel),
             "Ctrl+J": lambda: self.toggle_panel(self.downloads_panel),
             "Ctrl++ Ctrl+=": lambda: self.zoom(1.1),
@@ -616,6 +636,8 @@ class MainWindow(QMainWindow):
         view.loadFinished.connect(lambda ok, v=view: ok and self._explain_widevine(v))
         view.close_requested.connect(lambda v: self.close_node(v.node_id))
         view.reader_prefs_changed.connect(self._save_reader_prefs)
+        view.login_message.connect(self.passwords.message)
+        view.loadStarted.connect(lambda v=view: self.passwords.load_started(v))
         page = view.web_page
         page.fullScreenRequested.connect(lambda r, v=view: self._page_fullscreen(v, r))
         page.permissionRequested.connect(lambda p, v=view: self._permission_requested(v, p))
@@ -631,6 +653,7 @@ class MainWindow(QMainWindow):
         if self._share_dialog and self._share_dialog.view is view:
             self._share_dialog.reject()
         self.ask_bar.drop(view)
+        self.passwords.forget(view)
         if self._devtools and self._devtools.property("node") == view.node_id:
             self.toggle_devtools()
         self.pages.removeWidget(view)
@@ -743,6 +766,7 @@ class MainWindow(QMainWindow):
         reading = bool(view and (view.reader_open or view.looks_readable))
         self.reader_button.setEnabled(reading)
         self.reader_button.setIcon(icon("book", p.accent if view and view.reader_open else p.text, p.divider))
+        self.key_button.setVisible(bool(view and self.passwords.page(view).logins))
         paused = web and self.sites.rule_for(url).adblock_paused
         on = self.web.blocker.enabled and not paused
         self.shield.setIcon(icon("shield", p.accent if on else p.muted))
@@ -752,6 +776,26 @@ class MainWindow(QMainWindow):
             "Bloqueador desligado" if not self.web.blocker.enabled else "Bloqueador pausado neste site" if paused
             else "1 item bloqueado nesta página" if blocked == 1 else f"{blocked} itens bloqueados nesta página"
         )  # fmt: skip
+
+    def fill_login(self) -> None:
+        logins = self.passwords.page(self.view).logins if self.view else []
+        if not logins:
+            self.notify("Não há login guardado para esta página.")
+        elif len(logins) == 1:
+            self.passwords.fill(self.view, logins[0])
+        else:
+            menu, view = QMenu(self), self.view
+            for login in logins:
+                menu.addAction(
+                    _menu_text(login.username or "(sem usuário)"), lambda x=login: self.passwords.fill(view, x)
+                )
+            menu.exec(self.key_button.mapToGlobal(self.key_button.rect().bottomLeft()))
+
+    def _show_passwords(self) -> None:
+        if self._passwords_dialog is None:  # kept: the keyring may answer after it closes
+            self._passwords_dialog = PasswordsDialog(self.passwords, self)
+        self._passwords_dialog.refresh()
+        self._passwords_dialog.exec()
 
     def go_back(self) -> None:
         if self.view and self.view.web_page.history().canGoBack():
@@ -1067,6 +1111,7 @@ class MainWindow(QMainWindow):
         menu.addSeparator()
         if not services.is_default_browser():
             menu.addAction("Tornar o Dog o navegador padrão", self._make_default)
+        menu.addAction("Senhas…", self._show_passwords)
         menu.addAction("Netflix, Spotify e DRM…", self._show_widevine)
         updates = menu.addAction("Procurar atualizações ao abrir")
         updates.setCheckable(True)
@@ -1137,7 +1182,7 @@ class MainWindow(QMainWindow):
         box = QMessageBox(QMessageBox.Icon.Warning, "Apagar perfil", f"Apagar o perfil {profile.display_name}?",
                           parent=self, textFormat=Qt.TextFormat.PlainText)  # fmt: skip
         box.setInformativeText(
-            "Apaga as farejadas, o histórico, os logins e os cookies desse perfil neste computador. Não dá para "
+            "Apaga as farejadas, o histórico, os logins, as senhas e os cookies desse perfil neste computador. Não dá para "
             "desfazer. Os arquivos baixados, a pasta de sincronização e o .conf ligado a ele ficam."
         )
         yes = box.addButton("Apagar", QMessageBox.ButtonRole.DestructiveRole)
@@ -1145,11 +1190,14 @@ class MainWindow(QMainWindow):
         box.exec()
         if box.clickedButton() is not yes:
             return
+        had_passwords = services.has_passwords(self.profiles, profile)
         try:
             services.delete_profile(self.profiles, profile)
         except OSError as e:
             QMessageBox.warning(self, "Apagar perfil", f"Não deu para apagar. {e.strerror or e}")
             return
+        if had_passwords:
+            self.passwords.vault.ask(lambda _: Keyring(profile.id).delete_all())
         self._show_profile()
         self.notify(f"Perfil {profile.name} apagado.")
 
@@ -1423,4 +1471,5 @@ class MainWindow(QMainWindow):
         for id in list(self.pool.views):
             self.pool.drop(id)
         QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        self.passwords.vault.close()
         self.theme.stop()
