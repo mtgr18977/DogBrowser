@@ -474,3 +474,27 @@ def test_markdown_from_other_apps(trails):
     assert (inside.url, file.kind, file.title, file.url) == ("https://in.example", Kind.FOLDER, "Arquivo", None)
     before = len(trails.children(None))
     assert markdown.add_to_tree(trails, "só um texto\n", "X") is None and len(trails.children(None)) == before
+
+
+def test_a_private_store_takes_the_settings_and_writes_nothing(tmp_path):
+    path = tmp_path / "dog.db"
+    assert Store.private(path).settings() == {} and not path.exists()
+
+    normal = Store(path)
+    normal.set("appearance.theme", "dark")
+    for key in ("sync.folder", "sync.deviceId", "conf.path", "update.auto"):
+        normal.set(key, "x")
+    normal.save_site_rule(SiteRule("example.com", adblock_paused=True))
+    normal.add_visit("https://example.com/")
+
+    private = Store.private(path)
+    assert {k: v for k, (v, _) in private.settings().items()} == {"appearance.theme": "dark"}
+    assert [(r.domain, r.adblock_paused) for r in private.load_site_rules()] == [("example.com", True)]
+    assert private.history() == [] and private.load_nodes() == []
+    private.set("appearance.theme", "light")
+    private.add_visit("https://segredo.example/")
+    assert normal.get("appearance.theme") == "dark" and len(normal.history()) == 1
+
+    path.write_bytes(b"quebrado" * 500)
+    (tmp_path / "dog.db-wal").unlink(missing_ok=True)
+    assert Store.private(path).settings() == {}

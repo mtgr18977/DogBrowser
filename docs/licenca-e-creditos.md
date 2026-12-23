@@ -26,6 +26,7 @@ A licença MIT vale para o código deste repositório. Os componentes de terceir
 |---|---|---|---|
 | [adblock-rust](https://github.com/brave/adblock-rust) | Brave Software | MPL-2.0 | Compilado dentro de `dogblock.dll` (Windows) e `libdogblock.so` (Linux) |
 | [Scriptlets do uBlock Origin](https://github.com/gorhill/uBlock) | Raymond Hill e contribuidores | GPLv3 | Convertidos no build por `tools/build-scriptlets.mjs` e distribuídos como `scriptlets.json` nos apps do Windows e do Linux. Tiram os anúncios de vídeo do YouTube |
+| [Brave adblock resources](https://github.com/brave/adblock-resources) | Brave Software e contribuidores do uBlock Origin | MPL-2.0 / GPLv3 | Baixados no build, numa versão fixa, e distribuídos como `resources.json` nos apps do Windows e do Linux |
 | [Readability.js](https://github.com/mozilla/readability) 0.6.0 | Mozilla e Arc90 | Apache-2.0 | Embutido nos três apps para o modo de leitura (`src/DogBrowser.App/Browser/Reader`, com a licença ao lado). Alterado só para não montar HTML a partir de texto, por causa dos sites com Trusted Types |
 | [.NET](https://github.com/dotnet/runtime) | Microsoft / .NET Foundation | MIT | O app do Windows é autocontido |
 | [Windows App SDK / WinUI 3](https://github.com/microsoft/WindowsAppSDK) | Microsoft | MIT | Interface no Windows |
@@ -50,7 +51,6 @@ O pacote não traz estes componentes: o `pacman` os instala como dependências, 
 |---|---|---|
 | [EasyList e EasyPrivacy](https://easylist.to/pages/licence.html) | The EasyList authors | GPLv3 ou CC BY-SA 3.0 |
 | [uBlock filters e Quick fixes](https://github.com/uBlockOrigin/uAssets) | Contribuidores do uBlock Origin | GPLv3 |
-| [Brave adblock resources](https://github.com/brave/adblock-resources) | Brave Software e contribuidores do uBlock Origin | MPL-2.0 / GPLv3 |
 
 As listas são baixadas pelo app direto de quem as publica. No Windows e no Linux, os créditos estão em Menu > **Sobre o Dog Browser**.
 

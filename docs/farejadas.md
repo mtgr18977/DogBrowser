@@ -53,8 +53,9 @@ Clique direito numa página da árvore mostra as regras do site dela. No Mac, el
 |---|---|
 | Links ficam na mesma página em *site* | Cliques comuns ficam na mesma página |
 | Pausar bloqueador em *site* | O bloqueador de anúncios não age neste site |
+| Janelas novas em *site* | Escolhe o que fazer com as janelas que o site abre |
 
-Há também uma política de popups por site. No Linux ela está no mesmo menu (**Janelas novas em** *site*), e no Mac, no escudo (**Janelas novas**). No Windows, por enquanto, só se muda pelo [arquivo .conf](perfis-e-conf.md):
+As opções de **Janelas novas** são as mesmas nos três sistemas, e também cabem no [arquivo .conf](perfis-e-conf.md):
 
 | No menu | No `.conf` | Efeito |
 |---|---|---|

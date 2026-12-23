@@ -367,10 +367,10 @@
                         </Flyout>
                     </Button.Flyout>
                 </Button>
-                <Button Grid.Column="5" Style="{StaticResource DogIconButton}" ToolTipService.ToolTip="Menu" AutomationProperties.Name="Menu">
+                <Button x:Name="MenuButton" Grid.Column="5" Style="{StaticResource DogIconButton}" ToolTipService.ToolTip="Menu" AutomationProperties.Name="Menu">
                     <FontIcon Glyph="&#xE712;" FontSize="14" />
                     <Button.Flyout>
-                        <MenuFlyout Placement="TopEdgeAlignedRight" Opening="MainMenu_Opening">
+                        <MenuFlyout x:Name="MainMenu" Placement="TopEdgeAlignedRight" Opening="MainMenu_Opening">
                             <MenuFlyoutSubItem x:Name="ProfilesMenu" Text="Perfis" />
                             <MenuFlyoutSubItem Text="Arquivo de configurações (.conf)">
                                 <MenuFlyoutItem Text="Exportar…" Click="ExportConf_Click" />
@@ -383,6 +383,7 @@
                             <ToggleMenuFlyoutItem x:Name="AdblockToggle" Text="Bloqueador de anúncios" Click="AdblockToggle_Click" />
                             <MenuFlyoutItem Text="Atualizar listas de bloqueio" Click="UpdateLists_Click" />
                             <MenuFlyoutSeparator />
+                            <MenuFlyoutSubItem x:Name="SearchMenu" Text="Buscador" />
                             <MenuFlyoutItem x:Name="DefaultBrowserItem" Text="Tornar o Dog o navegador padrão…" Click="DefaultBrowser_Click" />
                             <MenuFlyoutItem Text="Sincronização entre computadores…" Click="Sync_Click" />
                             <MenuFlyoutItem Text="Importar favoritos do Chrome, Edge…" Click="ImportBookmarks_Click" />

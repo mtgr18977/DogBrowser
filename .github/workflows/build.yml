@@ -14,6 +14,10 @@ permissions:
 env:
   UBO_TAG: "1.77.4"
   UBO_COMMIT: "107ff911f2c091fb38ef9b3d3c7e84e2d0eb18fa"
+  # The same goes for Brave's resources.json, more scripts that can run inside pages.
+  # To update: pick a commit of brave/adblock-resources and change both lines together.
+  BRAVE_RESOURCES_COMMIT: "f86113be156df2728634820d8b53fbda6d7da84f"
+  BRAVE_RESOURCES_SHA256: "c7e90e504479d8769778798ac7dec4fd6c386956271ed7ce14355daff7ffab6a"
 
 jobs:
   core:
@@ -43,15 +47,19 @@ jobs:
           git -C "$RUNNER_TEMP/ublock" sparse-checkout set src/js/resources
           mkdir -p build
           node tools/build-scriptlets.mjs "$RUNNER_TEMP/ublock/src/js/resources/scriptlets.js" build/scriptlets.json
+      - name: Download Brave's ad-block resources (fixed version)
+        shell: bash
+        run: |
+          curl -fsSL --retry 3 -o build/resources.json "https://raw.githubusercontent.com/brave/adblock-resources/$BRAVE_RESOURCES_COMMIT/dist/resources.json"
+          echo "$BRAVE_RESOURCES_SHA256  build/resources.json" | sha256sum -c -
       - name: Download real filter lists for the benchmark
         run: |
           mkdir -p lists
-          cp build/scriptlets.json lists/scriptlets.json
+          cp build/scriptlets.json build/resources.json lists/
           curl -fsSL -o lists/easylist.txt https://easylist.to/easylist/easylist.txt
           curl -fsSL -o lists/easyprivacy.txt https://easylist.to/easylist/easyprivacy.txt
           curl -fsSL -o lists/filters.txt https://ublockorigin.github.io/uAssets/filters/filters.txt
           curl -fsSL -o lists/quick-fixes.txt https://ublockorigin.github.io/uAssets/filters/quick-fixes.txt
-          curl -fsSL -o lists/resources.json https://raw.githubusercontent.com/brave/adblock-resources/master/dist/resources.json
       - name: .NET tests
         env:
           DOG_LISTS_DIR: ${{ github.workspace }}/lists
@@ -98,6 +106,11 @@ jobs:
           git -C "$RUNNER_TEMP/ublock" sparse-checkout set src/js/resources
           mkdir -p build
           node tools/build-scriptlets.mjs "$RUNNER_TEMP/ublock/src/js/resources/scriptlets.js" build/scriptlets.json
+      - name: Download Brave's ad-block resources (fixed version)
+        shell: bash
+        run: |
+          curl -fsSL --retry 3 -o build/resources.json "https://raw.githubusercontent.com/brave/adblock-resources/$BRAVE_RESOURCES_COMMIT/dist/resources.json"
+          echo "$BRAVE_RESOURCES_SHA256  build/resources.json" | sha256sum -c -
       - name: Build native ad-block library
         shell: pwsh
         run: |
@@ -117,6 +130,7 @@ jobs:
           if (-not (Test-Path publish/${{ matrix.rid }}/dogblock.dll)) { throw "dogblock.dll missing from the publish folder" }
           if (-not (Test-Path publish/${{ matrix.rid }}/DogBrowser.exe)) { throw "DogBrowser.exe missing" }
           if (-not (Test-Path publish/${{ matrix.rid }}/scriptlets.json)) { throw "scriptlets.json missing" }
+          if (-not (Test-Path publish/${{ matrix.rid }}/resources.json)) { throw "resources.json missing" }
       - name: Smoke test (launch the real app and load a page)
         if: matrix.platform == 'x64'
         shell: pwsh
@@ -145,7 +159,7 @@ jobs:
           $p = Start-Process $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER" -PassThru -Wait
           if ($p.ExitCode -ne 0) { throw "Setup exited with $($p.ExitCode)" }
           $app = Join-Path $env:LOCALAPPDATA "Programs\Dog Browser"
-          foreach ($f in "DogBrowser.exe", "dogblock.dll", "scriptlets.json") {
+          foreach ($f in "DogBrowser.exe", "dogblock.dll", "scriptlets.json", "resources.json") {
             if (-not (Test-Path (Join-Path $app $f))) { throw "$f missing after install" }
           }
           $p = Start-Process (Join-Path $app "unins000.exe") -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -PassThru -Wait
@@ -347,6 +361,11 @@ jobs:
           git -C /tmp/ublock sparse-checkout set src/js/resources
           mkdir -p build
           node tools/build-scriptlets.mjs /tmp/ublock/src/js/resources/scriptlets.js build/scriptlets.json
+      - name: Download Brave's ad-block resources (fixed version)
+        shell: bash
+        run: |
+          curl -fsSL --retry 3 -o build/resources.json "https://raw.githubusercontent.com/brave/adblock-resources/$BRAVE_RESOURCES_COMMIT/dist/resources.json"
+          echo "$BRAVE_RESOURCES_SHA256  build/resources.json" | sha256sum -c -
       - name: Build the package (makepkg refuses to run as root)
         run: |
           useradd -m dog

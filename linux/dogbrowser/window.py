@@ -61,6 +61,7 @@ REPO_URL = "https://github.com/mtgr18977/dogbrowser"
 SHORTCUTS = [
     ("Ctrl+L, Ctrl+T", "Endereço ou busca (Enter abre página nova, Shift+Enter abre na atual)"),
     ("Ctrl+Shift+N", "Nova farejada"),
+    ("Ctrl+Shift+P", "Nova janela anônima"),
     ("Ctrl+W", "Fechar a página e as de baixo"),
     ("Ctrl+Shift+T", "Reabrir o que foi fechado"),
     ("Ctrl+Tab, Ctrl+Shift+Tab", "Próxima página, página anterior"),
@@ -80,6 +81,13 @@ SHORTCUTS = [
     ("Shift+clique", "Abrir o link ao lado da página atual"),
     ("Alt+clique", "Abrir de novo, mesmo que já esteja aberto"),
 ]
+
+EMPTY = "Digite um endereço ou uma busca para começar esta farejada."
+EMPTY_PRIVATE = (
+    "Janela anônima\n\nAo fechar esta janela, o Dog esquece as farejadas, o histórico, os cookies e os logins dela. "
+    "Os arquivos baixados ficam.\n\nOs sites, a rede que você usa e o seu provedor de internet ainda podem ver "
+    "o que você acessa."
+)
 
 POPUP_POLICIES = {
     PopupPolicy.AUTO: "Automático",
@@ -164,12 +172,12 @@ class AskBar(QFrame):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, profiles: Profiles, profile: Profile):
+    def __init__(self, profiles: Profiles, profile: Profile, private: bool = False):
         super().__init__()
-        self.profiles, self.profile = profiles, profile
+        self.profiles, self.profile, self.private = profiles, profile, private
         data_dir, cache_dir = profiles.data_dir(profile), profiles.cache_dir(profile)
         self.resize(1280, 820)
-        self.store = s = Store(data_dir / "dog.db")
+        self.store = s = Store.private(data_dir / "dog.db") if private else Store(data_dir / "dog.db")
         self.trails = TrailStore(s)
         self.sites = SiteRules(s.load_site_rules(), self._save_site_rule)
         self.conf_link = services.ConfLink(s, self.sites, self, profile.name)
@@ -181,7 +189,7 @@ class MainWindow(QMainWindow):
         s.purge_history(stamp.now() - 90 * stamp.DAY)
 
         self.theme = Theme(QApplication.instance(), s.get("appearance.theme", "system"), s.get("appearance.accent"))
-        self.web = Web(data_dir, cache_dir, s, self.sites, self.theme, self)
+        self.web = Web(data_dir, cache_dir, s, self.sites, self.theme, self, private)
         self.pool = Pool(self._make_view, self._drop_view)
         folder = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DownloadLocation)
         self.downloads = DownloadManager(s, folder or str(Path.home()), self)
@@ -227,7 +235,8 @@ class MainWindow(QMainWindow):
         """After the window is on screen: the ad blocker first, so the first page is already filtered."""
         self.web.blocker.start()
         self.sync.start()
-        self.updater.start()
+        if not self.private:
+            self.updater.start()
         if url:
             self.open_url(url)
         else:
@@ -260,6 +269,10 @@ class MainWindow(QMainWindow):
         head = QHBoxLayout()
         head.setContentsMargins(6, 6, 0, 0)
         head.addWidget(QLabel("Farejadas", objectName="heading"))
+        self.private_mark = QLabel(toolTip="Janela anônima")
+        head.addWidget(self.private_mark)
+        if not self.private:
+            self.private_mark.hide()
         self.profile_label = ElidedLabel(name="muted")
         head.addWidget(self.profile_label, 1)
         head.addWidget(self._button("search", "Buscar nas farejadas (Ctrl+Shift+F)", self.toggle_search))
@@ -326,7 +339,7 @@ class MainWindow(QMainWindow):
 
         self.ask_bar = AskBar()
         self.find_bar = self._build_find_bar()
-        self.empty = QLabel("Digite um endereço ou uma busca para começar esta farejada.", objectName="empty")
+        self.empty = QLabel(EMPTY_PRIVATE if self.private else EMPTY, objectName="empty", wordWrap=True, margin=48)
         self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.pages = QStackedWidget()
         self.pages.addWidget(self.empty)
@@ -382,6 +395,7 @@ class MainWindow(QMainWindow):
         p = self.theme.palette
         for b, name in self._buttons.items():
             b.setIcon(icon(name, p.text, p.divider))
+        self.private_mark.setPixmap(pixmap("mask", p.accent, 16, self.devicePixelRatioF()))
         self._refresh_page_info()
         self.tree.viewport().update()
         for view in self.pool.views.values():
@@ -393,6 +407,7 @@ class MainWindow(QMainWindow):
         for keys, action in {
             "Ctrl+L Ctrl+T": self.focus_address,
             "Ctrl+Shift+N": self.new_trailhead,
+            "Ctrl+Shift+P": self.open_private_window,
             "Ctrl+W": lambda: self.close_node(self.current_id),
             "Ctrl+Shift+T": self.reopen,
             "Ctrl+Tab Ctrl+PgDown": self.next_page,
@@ -991,6 +1006,7 @@ class MainWindow(QMainWindow):
 
     def _main_menu(self) -> None:
         menu = QMenu(self)
+        menu.addAction("Nova janela anônima\tCtrl+Shift+P", self.open_private_window)
         menu.addAction("Nova farejada", self.new_trailhead)
         menu.addAction("Nova pasta", lambda: self._new_named(self.trails.create_folder("Nova pasta")))
         menu.addAction("Importar favoritos…", self._import_bookmarks)
@@ -1012,6 +1028,17 @@ class MainWindow(QMainWindow):
             a.triggered.connect(lambda _=False, i=id: self.set_appearance(accent=i))
             look.addAction(a)
         menu.addAction("Endereço de busca…", self._choose_search)
+        if self.private:
+            menu.addSeparator()
+        else:
+            self._profile_items(menu)
+        menu.addAction("Atalhos de teclado\tF1", self.show_shortcuts)
+        menu.addAction("Sobre o Dog Browser", self._about)
+        menu.addAction("Sair\tCtrl+Q", self.close)
+        menu.exec(self._above(self.menu_button, menu))
+
+    def _profile_items(self, menu: QMenu) -> None:
+        """What belongs to the profile or to the computer, so a private window leaves it out."""
         self._profiles_menu(menu)
 
         sync = menu.addMenu("Sincronização")
@@ -1042,10 +1069,6 @@ class MainWindow(QMainWindow):
         updates.setChecked(self.store.get_bool("update.auto"))
         updates.toggled.connect(lambda on: self.store.set("update.auto", on))
         menu.addAction("Procurar atualizações agora", self.updater.check)
-        menu.addAction("Atalhos de teclado\tF1", self.show_shortcuts)
-        menu.addAction("Sobre o Dog Browser", self._about)
-        menu.addAction("Sair\tCtrl+Q", self.close)
-        menu.exec(self._above(self.menu_button, menu))
 
     def _profiles_menu(self, parent: QMenu) -> None:
         profiles = self.profiles.all  # from the file: another window may have changed it
@@ -1065,15 +1088,20 @@ class MainWindow(QMainWindow):
                 delete.addAction(_menu_text(p.display_name), lambda p=p: self._delete_profile(p))
 
     def _show_profile(self) -> None:
-        """Which profile this window is, once there is more than one."""
+        """Whether this window is private, and which profile it is once there is more than one."""
         many = len(self.profiles.all) > 1
-        self.profile_label.set_text(f"· {self.profile.display_name}" if many else "")
-        QApplication.setApplicationDisplayName("Dog Browser" + (f" · {self.profile.name}" if many else ""))
+        private = ["Anônima"] if self.private else []
+        self.profile_label.set_text("".join(f"· {t} " for t in private + [self.profile.display_name] * many).strip())
+        QApplication.setApplicationDisplayName(" · ".join(["Dog Browser", *private, *[self.profile.name] * many]))
         self._refresh_page_info()
 
     def open_profile(self, profile: Profile) -> None:
         if not services.open_profile(self.profiles, profile):
             self.notify(f"Não deu para abrir o perfil {profile.name}.")
+
+    def open_private_window(self) -> None:
+        if not services.open_profile(self.profiles, self.profile, private=True):
+            self.notify("Não deu para abrir a janela anônima.")
 
     def _new_profile(self) -> None:
         dialog = ProfileDialog(parent=self)

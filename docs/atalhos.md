@@ -30,6 +30,7 @@ No Windows e no Linux, `F1` (ou Menu > **Atalhos de teclado**) mostra a lista de
 
 | Atalho | O que faz |
 |---|---|
+| `Ctrl+Shift+P` | Nova [janela anônima](janela-anonima.md) |
 | `Ctrl+Shift+R` | Recarregar sem usar o cache |
 | `Ctrl+P` | Imprimir ou salvar em PDF |
 | `F11` | Tela cheia |

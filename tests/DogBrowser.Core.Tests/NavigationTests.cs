@@ -135,6 +135,24 @@ public class NavigationTests
         Assert.Equal(expected, CommandParser.ToUrl(input));
 
     [Fact]
+    public void Every_search_engine_in_the_menu_searches()
+    {
+        Assert.Equal(CommandParser.DefaultSearchTemplate, SearchEngines.All[0].Template);
+        foreach (var engine in SearchEngines.All)
+        {
+            Assert.EndsWith("q=p%C3%A3o%20caseiro", CommandParser.ToUrl("pão caseiro", engine.Template));
+            Assert.Equal(engine, SearchEngines.Find(engine.Template));
+        }
+    }
+
+    [Theory]
+    [InlineData("https://search.example.com/?q={0}", null)] // the user's own address
+    [InlineData("javascript:alert('{0}')", "DuckDuckGo")] // not valid: the command box uses the default
+    [InlineData(null, "DuckDuckGo")]
+    public void The_menu_marks_the_engine_in_use(string? template, string? expected) =>
+        Assert.Equal(expected, SearchEngines.Find(template)?.Name);
+
+    [Fact]
     public void Lru_pool_evicts_oldest_but_not_pinned_or_current()
     {
         var pool = new LruPool<int>(3);
