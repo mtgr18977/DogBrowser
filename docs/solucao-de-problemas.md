@@ -7,7 +7,7 @@ Procure o sintoma na seção do seu caso. Se nada resolver, [abra uma issue](htt
 | Sintoma | Sistema | O que fazer |
 |---|---|---|
 | "O Windows protegeu o computador" (SmartScreen) | Windows | Clique em **Mais informações > Executar assim mesmo**. O instalador ainda não tem assinatura de código |
-| O macOS diz que não pode verificar o app | Mac | **Ajustes do Sistema > Privacidade e Segurança > Abrir Mesmo Assim**. É preciso repetir a cada versão nova |
+| O macOS diz que não pode verificar o app | Mac | **Ajustes do Sistema > Privacidade e Segurança > Abrir Mesmo Assim**. É preciso repetir se você baixar outro `.dmg` à mão |
 | O `pacman` recusa o pacote por falta de assinatura | Linux | Baixe o arquivo com `curl -LO` e instale o arquivo local. `sudo pacman -U https://…` exige pacote assinado |
 | O app não abre | Linux | Rode `dogbrowser --debug` e leia o motivo no terminal |
 | Janela preta ou piscando | Linux, comum com NVIDIA | `QTWEBENGINE_CHROMIUM_FLAGS="--disable-gpu" dogbrowser` |

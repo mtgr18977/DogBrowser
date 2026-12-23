@@ -8,7 +8,7 @@ Atualizada em 23/12/2026, na versão v0.1.71.
 |---|:-:|
 | [Assinatura](#assinatura) | 3 |
 | [Testar em máquinas reais](#testar-em-máquinas-reais) | 12 |
-| [Mac](#mac) | 6 |
+| [Mac](#mac) | 2 |
 | [Segurança](#segurança) | 1 |
 
 **Esforço** é uma estimativa: *pequeno* cabe em um PR com outros itens, *médio* pede um PR só dele, *grande* pede mais de um PR ou um estudo antes.
@@ -48,10 +48,6 @@ O app do Mac é o que está mais longe do Windows.
 
 | # | Tarefa | Hoje | Esforço |
 |---|---|---|---|
-| M3 | Aviso de versão nova e atualização pelo app | Baixar o `.dmg` à mão | Médio |
-| M4 | Painel de downloads | Os arquivos vão para a pasta Downloads | Médio |
-| M6 | [Perfis](perfis-e-conf.md) | Não existem | Grande |
-| M7 | Manter o app ligado a um `.conf` | Exportar e importar | Pequeno |
 | M10 | Contador de itens bloqueados | Não existe. O WebKit não avisa o app do que bloqueou, então é preciso estudar | Grande |
 | M11 | Bloquear anúncios dentro dos vídeos do YouTube | Ainda passam. O WebKit não roda os scriptlets das listas, então é preciso estudar | Grande |
 

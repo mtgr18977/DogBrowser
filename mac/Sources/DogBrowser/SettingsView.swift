@@ -61,13 +61,14 @@ struct BrowsingSettingsView: View {
     @EnvironmentObject var model: BrowserModel
 
     var body: some View {
-        BrowsingSettingsContent(adblock: model.adblock)
+        BrowsingSettingsContent(adblock: model.adblock, updates: model.updates)
     }
 }
 
 private struct BrowsingSettingsContent: View {
     @EnvironmentObject var model: BrowserModel
     @ObservedObject var adblock: Adblocker
+    @ObservedObject var updates: UpdateController
     @State private var template = ""
 
     static let engines: [(String, String)] = [
@@ -89,6 +90,9 @@ private struct BrowsingSettingsContent: View {
                 }
                 TextField("Modelo ({0} é o que você digitou)", text: $template)
                     .onSubmit { if template.contains("{0}") { model.searchTemplate = template } }
+            }
+            Section("Atualizações") {
+                Toggle("Procurar versão nova uma vez por dia", isOn: Binding(get: { updates.auto }, set: { updates.auto = $0 }))
             }
             Section("Vídeos") {
                 Toggle("Vídeos do YouTube em H.264", isOn: Binding(get: { model.youtubeH264 }, set: { model.youtubeH264 = $0 }))
@@ -149,7 +153,7 @@ private struct SyncSettingsContent: View {
                     .foregroundStyle(.secondary)
                 HStack {
                     Button("Usar o Google Drive") {
-                        if let folder = FolderSync.detectGoogleDriveFolder() { sync.enable(folder) } else { model.showToast("Google Drive para computador não encontrado.") }
+                        if let folder = FolderSync.detectGoogleDriveFolder() { enable(folder) } else { model.showToast("Google Drive para computador não encontrado.") }
                     }
                     .buttonStyle(.borderedProminent)
                     Button("Escolher pasta…") { chooseFolder() }
@@ -170,12 +174,23 @@ private struct SyncSettingsContent: View {
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
         panel.prompt = "Usar esta pasta"
-        if panel.runModal() == .OK, let url = panel.url { sync.enable(url) }
+        if panel.runModal() == .OK, let url = panel.url { enable(url) }
     }
+
+    /// Another profile syncs in its own folder inside the chosen one.
+    private func enable(_ folder: URL) { sync.enable(model.profiles.current.syncFolder(chosen: folder)) }
 }
 
 struct ConfSettingsView: View {
     @EnvironmentObject var model: BrowserModel
+
+    var body: some View {
+        ConfSettingsContent(conf: model.conf)
+    }
+}
+
+private struct ConfSettingsContent: View {
+    @ObservedObject var conf: ConfController
     @State private var message: String?
 
     var body: some View {
@@ -185,6 +200,19 @@ struct ConfSettingsView: View {
             HStack {
                 Button("Exportar…") { export() }
                 Button("Importar…") { importConf() }
+            }
+            Section("Arquivo ligado") {
+                if let file = conf.file {
+                    LabeledContent("Arquivo", value: file.path)
+                    HStack {
+                        Button("Mostrar no Finder") { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+                        Button("Desligar do .conf") { conf.unlink(); message = nil }
+                    }
+                } else {
+                    Button("Ligar a um .conf…") { linkConf() }
+                }
+                Text("Com um arquivo ligado, o Dog lê o que você mudar nele e grava nele o que você mudar aqui. Seus comentários no arquivo se perdem quando o Dog grava.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             if let message { Text(message).font(.callout) }
         }
@@ -196,7 +224,7 @@ struct ConfSettingsView: View {
         panel.allowedContentTypes = [UTType(filenameExtension: "conf") ?? .plainText]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
-            try model.exportConf(to: url)
+            try conf.export(to: url)
             message = "Exportado para \(url.lastPathComponent)."
         } catch {
             message = "Não deu para salvar: \(error.localizedDescription)"
@@ -208,10 +236,29 @@ struct ConfSettingsView: View {
         panel.allowedContentTypes = [UTType(filenameExtension: "conf") ?? .plainText, .plainText]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
-            let warnings = try model.importConf(from: url)
-            message = warnings.isEmpty ? "Configurações aplicadas." : "Aplicado, com avisos:\n" + warnings.joined(separator: "\n")
+            show(try conf.importFile(url))
         } catch {
             message = "Não deu para ler: \(error.localizedDescription)"
         }
+    }
+
+    private func linkConf() {
+        let panel = NSOpenPanel()
+        panel.message = "Escolha um arquivo .conf, ou uma pasta para criar um dog.conf nela."
+        panel.prompt = "Ligar"
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.allowedContentTypes = [UTType(filenameExtension: "conf") ?? .plainText, .plainText]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let isFolder = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+            show(try conf.link(to: isFolder ? url.appendingPathComponent("dog.conf") : url))
+        } catch {
+            message = "Não deu para ligar: \(error.localizedDescription)"
+        }
+    }
+
+    private func show(_ warnings: [String]) {
+        message = warnings.isEmpty ? "Configurações aplicadas." : "Aplicado, com avisos:\n" + warnings.joined(separator: "\n")
     }
 }

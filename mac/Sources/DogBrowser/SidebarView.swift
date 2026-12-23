@@ -18,6 +18,8 @@ struct SidebarView: View {
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(theme.accentColor)
                     .padding(.top, 6)
+            } else {
+                ProfileLabel(profiles: model.profiles, color: theme.accentColor)
             }
             searchField
                 .padding(.horizontal, 10)
@@ -37,6 +39,7 @@ struct SidebarView: View {
                 .padding(.bottom, 8)
             }
             Divider()
+            UpdateBanner(updates: model.updates)
             HStack(spacing: 4) {
                 Button { model.newTrailhead() } label: {
                     Label("Nova farejada", systemImage: "plus")
@@ -48,6 +51,7 @@ struct SidebarView: View {
                     Button("Nova pasta") { model.newFolder() }
                     Button("Reabrir página fechada") { model.reopenLastClosed() }
                     Button("Histórico") { model.historyVisible = true }
+                    Button("Downloads") { model.downloads.panelVisible = true }
                     Button("Nova janela anônima") { openWindow(id: PrivateWindow.id, value: UUID()) }
                     Divider()
                     Button("Importar favoritos…") { model.importBookmarksVisible = true }
@@ -116,6 +120,54 @@ struct SidebarView: View {
     }
 }
 
+/// Which profile this window is, when it is not the default one.
+private struct ProfileLabel: View {
+    @ObservedObject var profiles: ProfileController
+    let color: Color
+
+    var body: some View {
+        if !profiles.current.isDefault {
+            Text(profiles.current.displayName)
+                .font(.callout.weight(.semibold))
+                .foregroundStyle(color)
+                .lineLimit(1)
+                .padding(.horizontal, 12)
+                .padding(.top, 6)
+        }
+    }
+}
+
+/// "Versão nova", above the footer, until it is installed or dismissed.
+struct UpdateBanner: View {
+    @ObservedObject var updates: UpdateController
+
+    var body: some View {
+        if let update = updates.available {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Versão \(update.version.description) disponível").font(.callout.weight(.medium))
+                    if let progress = updates.progress {
+                        ProgressView(value: progress).controlSize(.small)
+                    } else {
+                        Text("O Dog fecha e abre de novo").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .lineLimit(1)
+                Spacer(minLength: 0)
+                if updates.progress == nil {
+                    Button("Atualizar") { updates.install() }
+                    Button { updates.dismiss() } label: { Image(systemName: "xmark") }
+                        .buttonStyle(.borderless)
+                        .help("Agora não")
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            Divider()
+        }
+    }
+}
+
 extension Notification.Name {
     static let dogFocusSearch = Notification.Name("dogFocusSearch")
 }
@@ -126,7 +178,7 @@ final class SidebarWidthSaver {
     static let shared = SidebarWidthSaver()
     private var work: DispatchWorkItem?
     func save(_ width: Int, _ model: BrowserModel) {
-        guard width >= 200, width <= 640, !model.isPrivate else { return }
+        guard width >= 200, width <= 640, !model.isPrivate, model.db.getSetting("layout.sidebarWidth") != String(width) else { return }
         work?.cancel()
         let w = DispatchWorkItem { model.db.setSetting("layout.sidebarWidth", String(width)) }
         work = w

@@ -49,8 +49,8 @@ Arquivos que o app de nuvem ainda está escrevendo, ou que não são do Dog, sã
 
 ## Com perfis
 
-Com [perfis](perfis-e-conf.md) (Windows e Linux), cada perfil que não é o padrão sincroniza numa subpasta própria (`DogBrowser/Perfis/<nome do perfil>`), então as farejadas de dois perfis nunca se misturam.
+Com [perfis](perfis-e-conf.md), cada perfil que não é o padrão sincroniza numa subpasta própria (`DogBrowser/Perfis/<nome do perfil>`), então as farejadas de dois perfis nunca se misturam.
 
 ## Alternativa: só o visual
 
-Para levar só o tema e as configurações, sem as farejadas, use um [arquivo .conf](perfis-e-conf.md). No Windows e no Linux, o Dog pode ficar ligado a um `.conf` guardado na nuvem. No Mac e no Linux, exporte e importe.
+Para levar só o tema e as configurações, sem as farejadas, use um [arquivo .conf](perfis-e-conf.md). O Dog pode ficar ligado a um `.conf` guardado na nuvem.

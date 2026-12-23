@@ -59,6 +59,7 @@ Quando a página não tem mais histórico, `Alt+←` vai para a página de onde 
 | `⇧⌘P` | Nova [janela anônima](janela-anonima.md) |
 | `⌃⌘S` | Mostrar ou esconder a barra lateral |
 | `⌘Y` | Histórico |
+| `⌥⌘L` | Downloads |
 | `⌘+` / `⌘-` / `⌘0` | Zoom |
 
 ## Mouse

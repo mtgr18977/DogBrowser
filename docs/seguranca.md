@@ -15,7 +15,7 @@ O motor das páginas é o do Edge (WebView2) no Windows, o do Safari (WebKit) no
 | "Não seguro" em páginas `http` | ✓ | ✓ | ✓ | Sem HTTPS, o que você digita pode ser lido no caminho (no Windows e no Mac, `localhost` não conta) |
 | Domínios com letras de outros alfabetos aparecem em punycode | ✓ | — | ✓ | `аpple.com` com "а" cirílico vira `xn--pple-43d.com`. No Windows, acentos do português aparecem normais (`pão.com.br`); no Linux, todo domínio com acento aparece em punycode |
 | Downloads marcados como vindos da internet | ✓ (do WebView2) | ✓ | — | No Mac o Gatekeeper confere um app ou instalador baixado antes de abrir |
-| Atualização confere tamanho e SHA-256 | ✓ | — | ✓ | O instalador só roda se for exatamente o arquivo publicado no GitHub. Sem o SHA-256 do GitHub, não atualiza |
+| Atualização confere tamanho e SHA-256 | ✓ | ✓ | ✓ | O instalador só roda se for exatamente o arquivo publicado no GitHub. Sem o SHA-256 do GitHub, não atualiza |
 | Sync e importação só aceitam endereços web | ✓ | ✓ | ✓ | Um arquivo na pasta do Drive ou um Markdown não planta `file://` nem `javascript:` na árvore |
 | Modelo de busca precisa ser `http(s)` com `{0}` | ✓ | ✓ | ✓ | Um modelo inválido vindo do `.conf` ou do sync volta para o DuckDuckGo em vez de travar a caixa de endereço |
 | Scriptlets e recursos neutros do uBlock Origin de uma versão fixa | ✓ | — | ✓ | O CI usa uma tag revisada (`UBO_TAG` no workflow), não o que estiver no `main` do projeto, e o app não baixa outra |
