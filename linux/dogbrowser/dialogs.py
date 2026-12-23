@@ -2,21 +2,31 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QIdentityProxyModel, Qt
+from PySide6.QtCore import QIdentityProxyModel, QMimeData, Qt
 from PySide6.QtWebEngineCore import QWebEngineDesktopMediaRequest
 from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QApplication,
+    QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
+    QFileDialog,
     QFormLayout,
+    QHBoxLayout,
+    QHeaderView,
     QLabel,
     QLineEdit,
     QListView,
+    QMessageBox,
     QPushButton,
+    QTableWidget,
+    QTableWidgetItem,
     QVBoxLayout,
 )
 
 from .core.bookmarks import Source
+from .core.logins import Login, parse_csv, site_name
 from .core.profiles import MAX_NAME, Profile
 
 
@@ -194,3 +204,145 @@ class ShareScreenDialog(QDialog):
             self._answered = True
             self._request.cancel()
         super().done(result)
+
+
+class PasswordsDialog(QDialog):
+    """The saved logins: find, copy, delete and import. A password is read only when it is copied."""
+
+    def __init__(self, passwords, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Senhas")
+        self.resize(620, 460)
+        self._passwords, self._vault = passwords, passwords.vault
+        self._logins: list[Login] = []
+        col = QVBoxLayout(self)
+        col.setContentsMargins(20, 18, 20, 18)
+        col.setSpacing(12)
+        offer = QCheckBox("Oferecer para guardar e preencher senhas", checked=passwords.enabled)
+        offer.toggled.connect(lambda on: setattr(passwords, "enabled", on))
+        col.addWidget(offer)
+        self.search = QLineEdit(placeholderText="Buscar site ou conta", clearButtonEnabled=True)
+        self.search.textChanged.connect(lambda _: self._show())
+        col.addWidget(self.search)
+        self.table = QTableWidget(0, 2)
+        self.table.setHorizontalHeaderLabels(["Site", "Conta"])
+        self.table.verticalHeader().hide()
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.table.itemSelectionChanged.connect(self._selected)
+        col.addWidget(self.table, 1)
+        self.status = QLabel("Abrindo o chaveiro do sistema…", objectName="muted", wordWrap=True)
+        self.status.setTextFormat(Qt.TextFormat.PlainText)
+        col.addWidget(self.status)
+        row = QHBoxLayout()
+        self._copy = QPushButton("Copiar senha", clicked=self._copy_password)
+        self._delete = QPushButton("Apagar", clicked=self._delete_login)
+        self._again = QPushButton(clicked=self._ask_again)
+        for button in (self._copy, self._delete):
+            row.addWidget(button)
+        row.addStretch(1)
+        row.addWidget(self._again)
+        row.addWidget(QPushButton("Importar CSV…", clicked=self._choose_file))
+        col.addLayout(row)
+        for button in self.findChildren(QPushButton):
+            button.setAutoDefault(False)  # Enter in the search box must not press one
+        self._vault.failed.connect(self.status.setText)
+        self._selected()
+
+    def refresh(self) -> None:
+        self._show_never()
+        self._vault.ask(lambda k: k.find(), self._loaded)
+
+    def _loaded(self, logins: list[Login]) -> None:
+        self._logins = logins
+        self._show()
+
+    def _show(self) -> None:
+        words = self.search.text().lower().split()
+        shown = [x for x in self._logins if all(w in f"{x.site} {x.username}".lower() for w in words)]
+        self.table.setRowCount(len(shown))
+        for i, login in enumerate(shown):
+            for j, text in enumerate((site_name(login.site), login.username or "(sem usuário)")):
+                item = QTableWidgetItem(text)
+                item.setData(Qt.ItemDataRole.UserRole, login)
+                self.table.setItem(i, j, item)
+        count = len(self._logins)
+        self.status.setText(
+            "Nenhuma senha guardada neste perfil. Elas ficam no chaveiro do sistema, só neste computador."
+            if not count
+            else f"{count} {'senha guardada' if count == 1 else 'senhas guardadas'} no chaveiro do sistema."
+        )
+        self._selected()
+
+    @property
+    def login(self) -> Login | None:
+        items = self.table.selectedItems()
+        return items[0].data(Qt.ItemDataRole.UserRole) if items else None
+
+    def _selected(self) -> None:
+        for button in (self._copy, self._delete):
+            button.setEnabled(self.login is not None)
+
+    def _show_never(self) -> None:
+        count = len(self._passwords.never)
+        self._again.setVisible(bool(count))
+        self._again.setText(f"Voltar a perguntar em {count} {'site' if count == 1 else 'sites'}")
+
+    def _ask_again(self) -> None:
+        self._passwords.never = []
+        self._show_never()
+
+    def _copy_password(self) -> None:
+        login = self.login
+        self._vault.ask(lambda k: k.password(login), self._copied)
+
+    def _copied(self, password: str | None) -> None:
+        if password is None:
+            self.refresh()
+            return
+        data = QMimeData()
+        data.setText(password)
+        data.setData("x-kde-passwordManagerHint", b"secret")  # clipboard managers that know it keep no copy
+        QApplication.clipboard().setMimeData(data)
+        self.status.setText("Senha copiada.")
+
+    def _delete_login(self) -> None:
+        login = self.login
+        text = f"Apagar a senha de {login.username or 'esta conta'} em {site_name(login.site)}?"
+        if QMessageBox.question(self, "Apagar senha", text) == QMessageBox.StandardButton.Yes:
+            self._vault.ask(lambda k: k.delete(login), lambda _: self.refresh())
+
+    def _choose_file(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(self, "Importar senhas", "", "Senhas exportadas (*.csv)")
+        if path:
+            self.import_file(path)
+
+    def import_file(self, path: str) -> None:
+        try:
+            with open(path, encoding="utf-8", newline="") as file:
+                found = parse_csv(file.read())
+        except (OSError, ValueError) as e:  # a UnicodeDecodeError is a ValueError, and it would quote the file
+            why = (
+                "O arquivo não é texto UTF-8."
+                if isinstance(e, UnicodeError)
+                else getattr(e, "strerror", None) or str(e)
+            )
+            QMessageBox.warning(self, "Importar senhas", f"Não deu para importar. {why}")
+            return
+        self.status.setText("Importando…")
+
+        def save(keyring) -> int:
+            for login, password in found:
+                keyring.save(login, password)
+            return len(found)
+
+        self._vault.ask(save, self._imported)
+
+    def _imported(self, count: int) -> None:
+        self._passwords.mark_used()
+        self.refresh()
+        QMessageBox.information(
+            self, "Importar senhas",
+            f"Senhas importadas: {count}. Apague o arquivo CSV: as senhas estão nele sem proteção.")  # fmt: skip

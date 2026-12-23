@@ -41,6 +41,13 @@ _PAGES = {
     "/farinhas": ("Farinhas: qual escolher", ""),
     "/docs": ("Documentação do projeto", ""),
     "/insistente": ("Página insistente", "<script>window.open('/caixa', 'x', 'width=400,height=300')</script>"),
+    "/entrar": ("Entrar na padaria", """<form method="post" action="/conta"><input id="u" name="u" type="email">
+        <input id="p" name="p" type="password"><button id="ok">Entrar</button></form>"""),
+    "/passo1": ("Qual é a sua conta?", """<form method="post" action="/passo2"><input id="u" autocomplete="username">
+        <button id="ok">Avançar</button></form>"""),
+    "/passo2": ("Qual é a sua senha?", """<form method="post" action="/conta"><input id="p" type="password">
+        <button id="ok">Entrar</button></form>"""),
+    "/conta": ("Minha conta", ""),
     "/caixa": ("Caixa de entrada", ""),
     "/segredo-anonimo": ("segredo-anonimo", "<script>document.cookie='nota=segredo-anonimo;max-age=9999';localStorage.nota='segredo-anonimo'</script>"),
 }  # fmt: skip
@@ -48,6 +55,12 @@ _PAGES = {
 
 class _Handler(http.server.BaseHTTPRequestHandler):
     hits: list[str] = []
+
+    def do_POST(self) -> None:
+        body = self.rfile.read(int(self.headers["Content-Length"])).decode()
+        if "senha-errada" in body:
+            self.path = "/entrar"
+        self.do_GET()
 
     def do_GET(self) -> None:
         path = self.path.split("?")[0]
@@ -253,6 +266,68 @@ def _drm_steps(window, play: bool) -> Generator:
     assert value.startswith(wanted), f"DRM: {value!r}"
 
 
+def _password_steps(window, base: str) -> Generator:
+    """Needs a Secret Service, unlocked: set DOG_TEST_KEYRING to run it."""
+    bar, view = window.ask_bar, window.view
+
+    def log_in(password: str) -> Generator:
+        window.view.open(base + "/entrar")
+        yield _loaded(window, "Entrar na padaria")
+        yield lambda: window.passwords.page(view).form == "password"
+        yield _Js(view, f"u.value = 'ana@padaria.com'; p.value = {password!r}")
+        yield from _click(view, "ok")
+
+    yield from log_in("senha-errada")
+    yield 1.5
+    assert not bar.isVisible(), "ofereceu guardar uma senha que não entrou"
+    yield from log_in("pão & 'queijo' \\ 1")
+    yield lambda: bar.isVisible()
+    assert bar._label.text().startswith("Guardar a senha de ana@padaria.com em http://127.0.0.1"), bar._label.text()
+    bar._yes.click()
+    yield lambda: window.store.get_bool("passwords.used", False)
+
+    view.open(base + "/entrar")
+    yield lambda: bar.isVisible()
+    assert bar._label.text().startswith("Entrar em") and window.key_button.isVisible()
+    js = _Js(view, "p.value + typeof window.__dogFill")
+    yield js
+    assert js.value == "undefined", "preencheu sem perguntar, ou a página enxerga o script"
+    bar._yes.click()
+    yield 1
+    js = _Js(view, "u.value + ' ' + p.value")
+    yield js
+    assert js.value == "ana@padaria.com pão & 'queijo' \\ 1", js.value
+    yield from _click(view, "ok")
+    yield _loaded(window, "Minha conta")
+    yield 1.5
+    assert not bar.isVisible(), "ofereceu guardar uma senha já guardada"
+
+    yield from log_in("nova")
+    yield lambda: bar.isVisible()
+    assert bar._label.text().startswith("Trocar"), bar._label.text()
+    bar._never.click()
+    assert window.passwords.never
+    window.passwords.never = []
+    found = []
+    window.passwords.vault.ask(lambda k: (k.find(), k.delete_all(), k.find()), found.append)
+    yield lambda: found
+    before, deleted, after = found[0]
+    assert [x.username for x in before] == ["ana@padaria.com"] and deleted == 1 and after == []
+
+    view.open(base + "/passo1")
+    yield _loaded(window, "Qual é a sua conta?")
+    yield lambda: window.passwords.page(view).form == "username"
+    yield _Js(view, "u.value = 'bia'")
+    yield from _click(view, "ok")
+    yield _loaded(window, "Qual é a sua senha?")
+    yield lambda: window.passwords.page(view).form == "password"
+    yield _Js(view, "p.value = 'segredo'")
+    yield from _click(view, "ok")
+    yield lambda: bar.isVisible()
+    assert bar._label.text().startswith("Guardar a senha de bia em"), bar._label.text()
+    bar._no.click()
+
+
 _SECRET = "segredo-anonimo"  # in the address, title, cookie and storage of a page that must leave no trace
 
 
@@ -320,6 +395,13 @@ def _smoke(window, notes: list[str]) -> Generator:
     if drm := os.environ.get("DOG_TEST_DRM"):
         yield from _drm_steps(window, drm == "play")
         notes.append("DRM: " + ("vídeo protegido tocando" if drm == "play" else "Widevine carregado"))
+        return
+
+    if "DOG_TEST_KEYRING" in os.environ:
+        yield from _password_steps(window, base)
+        notes.append(
+            "senhas: guardar, não guardar a errada, preencher só com o ok, trocar, apagar e login em duas páginas"
+        )
         return
 
     root = window.current_id

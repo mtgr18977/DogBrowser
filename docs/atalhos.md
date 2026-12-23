@@ -33,6 +33,7 @@ No Windows e no Linux, `F1` (ou Menu > **Atalhos de teclado**) mostra a lista de
 | `Ctrl+Shift+P` | Nova [janela anônima](janela-anonima.md) |
 | `Ctrl+Shift+R` | Recarregar sem usar o cache |
 | `Ctrl+P` | Imprimir ou salvar em PDF |
+| `Ctrl+Shift+L` | Preencher o [login guardado](linux.md#senhas) |
 | `F11` | Tela cheia |
 | `F12` | Ferramentas de desenvolvedor |
 | `Ctrl+Q` | Sair |
