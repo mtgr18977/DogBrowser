@@ -146,6 +146,7 @@ extension SmokeTest {
     /// Downloads a file from a slow server, pausing in the middle.
     private func checkDownloads(_ server: String, log: inout [String]) async throws {
         let downloads = model.downloads
+        let page = model.currentId
         model.navigate(typed: server + "/dog-ci.bin")
         try await waitFor(seconds: 20, "the download to start") { (downloads.items.first?.receivedBytes ?? 0) > 500_000 }
         let id = downloads.items[0].id
@@ -163,7 +164,7 @@ extension SmokeTest {
 
         downloads.panelVisible = false
         downloads.retry(id)
-        try await waitFor(seconds: 20, "the second download to start") { downloads.items.first.map { $0.id != id && $0.receivedBytes > 0 } ?? false }
+        try await waitFor(seconds: 20, "the second download to start") { downloads.items.first.map { $0.state == .inProgress && $0.receivedBytes > 0 } ?? false }
         let second = downloads.items[0]
         guard second.path != item.path else { throw Failed(what: "the second download overwrote the first") }
         downloads.cancel(second.id)
@@ -171,6 +172,8 @@ extension SmokeTest {
         downloads.clearFinished()
         guard downloads.items.isEmpty, FileManager.default.fileExists(atPath: item.path) else { throw Failed(what: "clearing the list") }
         downloads.panelVisible = false
+        if let empty = model.currentId, empty != page { model.close(empty) }
+        page.map(model.select)
         log.append("downloads: ok (pause, resume, cancel)")
     }
 }
@@ -203,8 +206,9 @@ extension SmokeTest {
     private func checkProfiles(log: inout [String]) async throws {
         guard ProcessInfo.processInfo.isOperatingSystemAtLeast(.init(majorVersion: 14, minorVersion: 0, patchVersion: 0)) else { return }
         guard let wv = model.pages.shownView else { throw Failed(what: "no page to write a cookie") }
-        _ = try await wv.evaluateJavaScript("document.cookie = '\(Self.mark);max-age=9999;path=/'; true")
-        let address = "https://" + (wv.url?.host ?? "example.com") + "/"
+        let written = try await wv.evaluateJavaScript("document.cookie = '\(Self.mark);max-age=9999;path=/'; document.cookie") as? String ?? ""
+        guard let host = wv.url?.host, written.contains(Self.mark) else { throw Failed(what: "the cookie was not written: \(written)") }
+        let address = "https://\(host)/"
 
         let work = try model.profiles.create(name: "Trabalho", emoji: "💼")
         let folder = model.profiles.registry.directory(of: work)
