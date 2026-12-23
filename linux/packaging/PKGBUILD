@@ -1,0 +1,42 @@
+# Empacota este checkout. Use scripts/build-package.sh, que prepara a pasta de build.
+pkgname=dogbrowser
+pkgver=${DOG_VERSION:-0.1.0}
+pkgrel=1
+pkgdesc="Navegador sem abas: cada link vira um galho na árvore de farejadas"
+arch=('x86_64')
+url="https://github.com/mtgr18977/dogbrowser"
+license=('MIT' 'GPL-3.0-or-later' 'MPL-2.0' 'Apache-2.0')
+depends=('python' 'pyside6' 'qt6-webengine' 'qt6-webchannel' 'qt6-svg' 'qt6-translations' 'qt6-wayland'
+         'gtk3' 'glib2' 'glibc' 'gcc-libs' 'xdg-utils' 'hicolor-icon-theme')
+optdepends=('libnotify: notificações dos sites'
+            'xdg-terminal-exec: atualizar pelo menu do Dog')
+makedepends=('cargo')
+options=('!debug' '!lto')
+
+_repo=${DOG_REPO:?rode scripts/build-package.sh}
+
+build() {
+    cargo build --release --locked --manifest-path "$_repo/native/dogblock/Cargo.toml"
+}
+
+package() {
+    local app="$pkgdir/usr/lib/dogbrowser/dogbrowser" reader="$_repo/src/DogBrowser.App/Browser/Reader"
+    install -d "$app/core" "$app/data"
+    install -m644 "$_repo"/linux/dogbrowser/*.py "$app/"
+    install -m644 "$_repo"/linux/dogbrowser/core/*.py "$app/core/"
+    printf '__version__ = "%s"\n' "$pkgver" > "$app/_version.py"
+    python3 -m compileall -q -s "$pkgdir" "$app"
+
+    install -m644 "$_repo/src/DogBrowser.App/Browser/page-script.js" \
+        "$reader"/{Readability,Readability-readerable,reader}.js "$_repo/build/scriptlets.json" "$app/data/"
+    install -m755 "$_repo/native/dogblock/target/release/libdogblock.so" "$app/data/"
+    install -m644 "$_repo/linux/packaging/dogbrowser-256.png" "$app/data/dogbrowser.png"
+
+    install -Dm755 "$_repo/linux/packaging/dogbrowser" "$pkgdir/usr/bin/dogbrowser"
+    install -Dm644 "$_repo/linux/packaging/dogbrowser.desktop" "$pkgdir/usr/share/applications/dogbrowser.desktop"
+    install -Dm644 "$_repo/linux/packaging/dogbrowser-256.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/dogbrowser.png"
+    install -Dm644 "$_repo/linux/packaging/dogbrowser-48.png" "$pkgdir/usr/share/icons/hicolor/48x48/apps/dogbrowser.png"
+    install -Dm644 "$_repo/LICENSE" "$pkgdir/usr/share/licenses/dogbrowser/LICENSE"
+    install -Dm644 "$_repo/linux/packaging/terceiros.txt" "$pkgdir/usr/share/licenses/dogbrowser/terceiros.txt"
+    install -Dm644 "$reader/LICENSE-Readability.md" "$pkgdir/usr/share/licenses/dogbrowser/LICENSE-Readability.md"
+}

@@ -1,0 +1,9 @@
+#!/usr/bin/python3 -I
+# -I: ignora PYTHONPATH e pacotes do usuário (mise, pip --user); o Dog usa o Python do sistema.
+import sys
+
+sys.path.insert(0, "/usr/lib/dogbrowser")
+
+from dogbrowser.app import main  # noqa: E402
+
+sys.exit(main())

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Dog Browser
+GenericName=Navegador web
+Comment=Navegação em farejadas, sem abas
+Exec=dogbrowser %u
+Icon=dogbrowser
+Terminal=false
+StartupNotify=true
+StartupWMClass=dogbrowser
+Categories=Network;WebBrowser;
+Keywords=web;internet;navegador;browser;
+MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
