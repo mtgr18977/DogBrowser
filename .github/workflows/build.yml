@@ -326,11 +326,79 @@ jobs:
           path: ${{ runner.temp }}/mac-screenshots
           if-no-files-found: warn
 
+  linux:
+    name: Linux package (Arch, Omarchy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: archlinux:latest
+      # Chromium's sandbox needs user namespaces, which Docker's default profile blocks.
+      options: --security-opt seccomp=unconfined --security-opt apparmor=unconfined --shm-size=1g
+    env:
+      PKG: linux/dist/DogBrowser-linux-x86_64.pkg.tar.zst
+    steps:
+      - name: Tools
+        run: pacman -Syu --noconfirm --needed base-devel git rust nodejs python-pytest ruff desktop-file-utils weston xorg-server-xvfb mesa ttf-liberation inter-font namcap
+      - uses: actions/checkout@v4
+      - name: Build uBlock Origin scriptlets
+        run: |
+          git clone --depth 1 --branch "$UBO_TAG" --filter=blob:none --sparse https://github.com/gorhill/uBlock.git /tmp/ublock
+          test "$(git -C /tmp/ublock rev-parse HEAD)" = "$UBO_COMMIT" || { echo "uBlock tag $UBO_TAG moved"; exit 1; }
+          git -C /tmp/ublock sparse-checkout set src/js/resources
+          mkdir -p build
+          node tools/build-scriptlets.mjs /tmp/ublock/src/js/resources/scriptlets.js build/scriptlets.json
+      - name: Build the package (makepkg refuses to run as root)
+        run: |
+          useradd -m dog
+          chown -R dog .
+          su dog -c 'linux/scripts/build-package.sh "0.1.${{ github.run_number }}" --nodeps'
+          namcap "$PKG" || true
+      - name: Install it, with the dependencies it declares
+        run: |
+          pacman -U --noconfirm "$PKG"
+          desktop-file-validate /usr/share/applications/dogbrowser.desktop
+          test "$(dogbrowser --version)" = "Dog Browser 0.1.${{ github.run_number }}"
+      - name: Tests
+        run: |
+          cd linux
+          su dog -c 'ruff check . && ruff format --check . && python -m pytest -q'
+      - name: Smoke test of the installed app (Wayland and X11, sandbox on)
+        run: |
+          cat > /tmp/smoke.sh <<'EOF'
+          set -u
+          export XDG_RUNTIME_DIR=$(mktemp -d) LIBGL_ALWAYS_SOFTWARE=1
+          cd /tmp
+          weston --backend=headless --socket=dog-ci --width=1440 --height=900 --idle-time=0 > /tmp/weston.log 2>&1 &
+          sleep 3
+          WAYLAND_DISPLAY=dog-ci QT_QPA_PLATFORM=wayland timeout 150 dogbrowser --data-dir /tmp/way --smoke-test /tmp/smoke-wayland.txt
+          WAYLAND_DISPLAY=dog-ci QT_QPA_PLATFORM=wayland timeout 150 dogbrowser --data-dir /tmp/shots-data --screenshots /tmp/linux-screenshots
+          kill %1
+          xvfb-run -a -s "-screen 0 1440x900x24" env QT_QPA_PLATFORM=xcb timeout 150 dogbrowser --data-dir /tmp/x11 --smoke-test /tmp/smoke-x11.txt
+          EOF
+          su dog -c 'dbus-run-session bash /tmp/smoke.sh' || true
+          for t in wayland x11; do
+            echo "== $t"
+            cat "/tmp/smoke-$t.txt" || { echo "The app wrote no result"; cat /tmp/weston.log; exit 1; }
+          done
+          head -qn1 /tmp/smoke-wayland.txt /tmp/smoke-x11.txt | grep -vqx ok && exit 1
+          printf '### Linux smoke test\n```\n%s\n```\n' "$(cat /tmp/smoke-wayland.txt)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DogBrowser-linux
+          path: ${{ env.PKG }}
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: DogBrowser-linux-screenshots
+          path: /tmp/linux-screenshots
+          if-no-files-found: warn
+
   release:
     name: GitHub Release
     # Every PR merged into main lands as a push to main: publish what CI built.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [core, app, mac]
+    needs: [core, app, mac, linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -348,6 +416,10 @@ jobs:
         with:
           name: DogBrowser-macOS
           path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: DogBrowser-linux
+          path: dist
       - name: Zip each build
         run: |
           mkdir -p dist
@@ -356,14 +428,14 @@ jobs:
             (cd "$dir" && zip -qr "$GITHUB_WORKSPACE/dist/$name.zip" .)
           done
           # Checksums people can compare with what they downloaded.
-          (cd dist && sha256sum *.exe *.zip *.dmg > SHA256SUMS.txt)
+          (cd dist && sha256sum *.exe *.zip *.dmg *.pkg.tar.zst > SHA256SUMS.txt)
           ls -l dist
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="v0.1.${{ github.run_number }}"
-          gh release create "$tag" dist/*.exe dist/*.zip dist/*.dmg dist/SHA256SUMS.txt \
+          gh release create "$tag" dist/*.exe dist/*.zip dist/*.dmg dist/*.pkg.tar.zst dist/SHA256SUMS.txt \
             --repo "${{ github.repository }}" \
             --target "${{ github.sha }}" \
             --title "Dog Browser $tag" \

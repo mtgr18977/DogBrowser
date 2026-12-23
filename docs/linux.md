@@ -1,0 +1,102 @@
+# Dog Browser no Linux 🐧
+
+O Dog Browser para Linux é feito para Arch Linux e derivados, como o [Omarchy](https://omarchy.org). Roda direto no Wayland (Hyprland, Sway, GNOME) e também no X11. É escrito em Python com Qt 6 e usa o Qt WebEngine, que é o Chromium. O motor vem do pacote do sistema, então as correções de segurança chegam com o `pacman -Syu`. O código fica em [`linux/`](../linux).
+
+## Instalar
+
+```bash
+curl -LO https://github.com/mtgr18977/dogbrowser/releases/latest/download/DogBrowser-linux-x86_64.pkg.tar.zst
+sudo pacman -U DogBrowser-linux-x86_64.pkg.tar.zst
+```
+
+O pacman instala as dependências sozinho (`pyside6`, `qt6-webengine` e outras). Depois, abra pelo lançador de apps ou rode `dogbrowser`.
+
+Baixe o arquivo antes, como acima: `sudo pacman -U https://…` exige um pacote assinado, e o do Dog ainda não é.
+
+| Para | Como |
+|---|---|
+| Abrir um endereço pelo terminal | `dogbrowser github.com` |
+| Tornar o Dog o navegador padrão | Menu > Tornar o Dog o navegador padrão |
+| Atualizar | O Dog avisa quando há versão nova; "Atualizar" baixa, confere o SHA-256 e abre o `pacman` num terminal |
+| Desinstalar | `sudo pacman -R dogbrowser` (os seus dados ficam) |
+
+### No Omarchy
+
+O atalho de navegador do Omarchy abre o navegador padrão do sistema. Então basta usar Menu > **Tornar o Dog o navegador padrão** e o mesmo atalho passa a abrir o Dog.
+
+| No Omarchy | No Dog |
+|---|---|
+| Trocar para um tema claro ou escuro | Com o tema em "Sistema", o Dog e os sites mudam junto, na hora |
+| Atalho de navegador anônimo | Mostra um aviso e não abre nada: o Dog ainda não tem janela anônima |
+| Web apps do Omarchy | Continuam no Chromium |
+
+## O que é igual ao Windows
+
+| Assunto | Linux |
+|---|---|
+| Farejadas | a mesma árvore e as mesmas regras de onde cada link vai |
+| Bloqueador | o mesmo motor (adblock-rust), as mesmas listas e os scriptlets do uBlock Origin |
+| Modo de leitura | o mesmo, com `F9` |
+| Temas | sistema, claro, escuro e 6 cores. "Sistema" acompanha o claro/escuro do Omarchy |
+| Banco local, sincronização e `.conf` | os mesmos formatos, então dá para usar a mesma pasta em Windows, Mac e Linux |
+| Atalhos | os mesmos; `F1` mostra todos |
+
+## O que muda no Linux
+
+| Assunto | Windows | Linux |
+|---|---|---|
+| Motor | WebView2 (Edge) | Qt WebEngine (Chromium) |
+| Perfis | sim | ainda não |
+| Importar favoritos | sim | ainda não; mas eles chegam pela sincronização |
+| Senhas salvas | sim | não: o Qt WebEngine não guarda senhas. Os logins continuam abertos entre uma sessão e outra |
+| Netflix, Spotify e outros com DRM | sim | não, sem instalar o Widevine à parte |
+| Compartilhar a tela em chamadas | sim | ainda não |
+| Google Drive | pasta do app oficial | o Google não tem app para Linux; use uma pasta do Syncthing, Dropbox ou rclone |
+
+## Onde ficam os dados
+
+| O quê | Onde |
+|---|---|
+| Farejadas, histórico, cookies e logins | `~/.local/share/dogbrowser` |
+| Cache, ícones e listas do bloqueador | `~/.cache/dogbrowser` |
+
+## Se algo der errado
+
+| Sintoma | O que tentar |
+|---|---|
+| Janela preta ou piscando (comum com NVIDIA) | `QTWEBENGINE_CHROMIUM_FLAGS="--disable-gpu" dogbrowser` |
+| O Google diz que o navegador não é seguro | Tente de novo pela página do serviço (por exemplo mail.google.com). O Google às vezes recusa navegadores fora da lista dele |
+| O app não abre | `dogbrowser --debug` mostra o motivo no terminal |
+
+## Compilar
+
+Precisa de `base-devel`, `rust`, `nodejs` e `git`, além das dependências do pacote.
+
+```bash
+# scriptlets do uBlock Origin (a versão fica em UBO_TAG, no build.yml)
+git clone --depth 1 --branch 1.77.4 https://github.com/gorhill/uBlock.git /tmp/ublock
+mkdir -p build
+node tools/build-scriptlets.mjs /tmp/ublock/src/js/resources/scriptlets.js build/scriptlets.json
+
+linux/scripts/build-package.sh 0.1.0 --syncdeps    # linux/dist/DogBrowser-linux-x86_64.pkg.tar.zst
+```
+
+Para rodar sem empacotar e para os testes:
+
+```bash
+cargo build --release --manifest-path native/dogblock/Cargo.toml
+cd linux
+python -m dogbrowser --data-dir /tmp/dog-teste
+python -m pytest
+python -m dogbrowser --data-dir /tmp/dog-smoke --smoke-test /tmp/smoke.txt    # o app de verdade, de ponta a ponta
+```
+
+| Arquivo | O que faz |
+|---|---|
+| `dogbrowser/core/` | Árvore, roteador, SQLite, sincronização, `.conf` e cores. Sem Qt, coberto por testes |
+| `dogbrowser/adblock.py` | O `native/dogblock` por ctypes, mais o download e o cache das listas |
+| `dogbrowser/web.py` | Perfil do Chromium, filtro de requisições, páginas vivas e popups |
+| `dogbrowser/window.py` | A janela e as ações |
+| `dogbrowser/sidebar.py`, `panels.py`, `theme.py` | Farejadas, histórico e downloads, cores e ícones |
+
+Os scripts que rodam nas páginas (`page-script.js` e o modo de leitura) são os mesmos arquivos do app Windows. No Linux eles rodam num mundo JavaScript separado, que a página não enxerga.

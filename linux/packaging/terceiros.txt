@@ -1,0 +1,28 @@
+Dog Browser: componentes de terceiros
+=====================================
+
+O código do Dog Browser é MIT (veja LICENSE). Estes componentes vêm junto
+com o app e continuam sob as licenças deles:
+
+scriptlets.json
+  Scriptlets do uBlock Origin (https://github.com/gorhill/uBlock),
+  Copyright (C) Raymond Hill e contribuidores. Licença GPLv3:
+  https://www.gnu.org/licenses/gpl-3.0.html
+  Código-fonte: a versão usada está fixada no build do Dog
+  (UBO_TAG em .github/workflows/build.yml) e o conversor está em
+  tools/build-scriptlets.mjs, em https://github.com/mtgr18977/DogBrowser.
+  O arquivo é carregado pelo bloqueador como dado; ele não faz parte do
+  código MIT do Dog.
+
+libdogblock.so
+  adblock-rust (https://github.com/brave/adblock-rust), Brave Software.
+  Licença MPL-2.0: https://mozilla.org/MPL/2.0/
+  O código-fonte do adblock-rust está no endereço acima.
+
+Modo de leitura
+  Readability.js 0.6.0 (https://github.com/mozilla/readability),
+  Mozilla e Arc90. Licença Apache-2.0.
+
+
+Listas de filtros (EasyList, EasyPrivacy, uBlock filters, Brave adblock
+resources) não vêm no pacote: o app as baixa de quem as publica.
