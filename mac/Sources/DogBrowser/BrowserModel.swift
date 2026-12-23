@@ -29,7 +29,7 @@ final class BrowserModel: ObservableObject {
     let router: NavigationRouter
     let deviceId: String
     lazy var pages = PageController(model: self)
-    lazy var adblock = Adblocker(model: self, following: source?.adblock)
+    lazy var adblock: Adblocker = Adblocker(model: self, following: source?.adblock)
     /// Cookies, logins and cache. A private window has its own, only in memory.
     lazy var websiteData: WKWebsiteDataStore = isPrivate ? .nonPersistent() : .default()
     lazy var sync = SyncController(model: self)
