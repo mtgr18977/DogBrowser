@@ -1,6 +1,8 @@
 # Bloqueador de anúncios
 
-O Dog bloqueia anúncios e rastreadores sem extensão. O motor é o [adblock-rust](https://github.com/brave/adblock-rust), o mesmo do navegador Brave, compilado numa DLL própria (`dogblock.dll`, em [`native/dogblock`](../native/dogblock)).
+O Dog bloqueia anúncios e rastreadores sem extensão. O motor é o [adblock-rust](https://github.com/brave/adblock-rust), o mesmo do navegador Brave, compilado numa biblioteca própria ([`native/dogblock`](../native/dogblock)): `dogblock.dll` no Windows e `libdogblock.so` no Linux.
+
+Esta página descreve o Windows e o Linux, que usam o mesmo motor e as mesmas listas. O Mac usa o content blocker do WebKit, com o EasyList e o EasyPrivacy, e não tira os anúncios de dentro dos vídeos do YouTube: veja [Como o bloqueador funciona no Mac](macos.md#como-o-bloqueador-funciona-no-mac).
 
 ## Como funciona
 
@@ -28,7 +30,7 @@ As listas do uBlock Origin são marcadas como **confiáveis**: só elas podem us
 - As listas são **baixadas pelo app**, não vêm embutidas no código.
 - O Dog baixa as listas **uma vez por dia**, do site de quem as publica. Se o site falhar, usa uma cópia no GitHub; se tudo falhar, continua com a versão guardada.
 - O motor compilado fica em cache no disco, então abrir o Dog não recompila nada. A versão nova é compilada em segundo plano e trocada sem pausa.
-- Menu > **Atualizar listas de bloqueio** força o download na hora.
+- No Windows, Menu > **Atualizar listas de bloqueio** força o download na hora.
 - Com o bloqueador **desligado**, nada é baixado.
 
 ## Scriptlets no build
@@ -39,8 +41,10 @@ Os scriptlets vêm do código do uBlock Origin. No CI, o script [`tools/build-sc
 
 | Onde | O quê |
 |---|---|
-| Menu > Bloqueador de anúncios | Liga ou desliga para tudo |
-| Clique direito na página > Pausar bloqueador em *site* | Desliga só naquele site |
+| Windows: Menu > **Bloqueador de anúncios** | Liga ou desliga para tudo |
+| Linux: escudo no rodapé > **Bloqueador de anúncios ligado** | Liga ou desliga para tudo |
+| Mac: Ajustes > Navegação > **Bloquear anúncios e rastreadores** | Liga ou desliga para tudo |
+| Clique direito na página > Pausar bloqueador em *site* | Desliga só naquele site (no Mac, use o escudo da barra de ferramentas) |
 | [Arquivo .conf](perfis-e-conf.md), seção `[bloqueador]` | `ligado = sim` ou `não` |
 
 Se um site quebrar com o bloqueador, pause nele e [abra uma issue](https://github.com/mtgr18977/DogBrowser/issues) com o endereço.

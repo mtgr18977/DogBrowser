@@ -1,6 +1,6 @@
 # Como funcionam as farejadas
 
-O Dog não tem abas. No lugar delas há uma árvore na barra lateral. Cada nó da árvore é de um de três tipos:
+O Dog não tem abas. No lugar delas há uma árvore na barra lateral, igual no Windows, no Mac e no Linux. Os atalhos desta página são do Windows e do Linux; os do Mac estão em [Atalhos](atalhos.md#teclado-no-mac). Cada nó da árvore é de um de três tipos:
 
 | Tipo | O que é | Tem endereço? |
 |---|---|---|
@@ -47,14 +47,14 @@ A regra vale para o domínio e todos os subdomínios. Uma regra mais específica
 
 ## Regras por site
 
-Clique direito numa página da árvore mostra as regras do site dela:
+Clique direito numa página da árvore mostra as regras do site dela. No Mac, elas ficam no escudo da barra de ferramentas.
 
 | Opção no menu | Efeito |
 |---|---|
 | Links ficam na mesma página em *site* | Cliques comuns ficam na mesma página |
 | Pausar bloqueador em *site* | O bloqueador de anúncios não age neste site |
 
-Há também uma política de popups por site, que por enquanto só se muda pelo [arquivo .conf](perfis-e-conf.md):
+Há também uma política de popups por site. No Mac ela está no mesmo escudo (**Janelas novas**). No Windows e no Linux, por enquanto, só se muda pelo [arquivo .conf](perfis-e-conf.md):
 
 | Política | Efeito |
 |---|---|
@@ -66,16 +66,16 @@ Os popups mantêm a ligação com a página que os abriu (`window.opener`), ent�
 
 ## Páginas vivas e páginas dormindo
 
-Uma farejada longa pode ter dezenas de páginas, e manter um navegador inteiro vivo para cada uma gastaria muita memória. Então o Dog mantém **no máximo 6 páginas vivas**, as usadas mais recentemente. As outras guardam endereço, título, ícone e posição da rolagem, e recarregam quando você as abre de novo. Páginas tocando áudio nunca são descartadas.
+Uma farejada longa pode ter dezenas de páginas, e manter um navegador inteiro vivo para cada uma gastaria muita memória. Então o Dog mantém **no máximo 6 páginas vivas** (12 no Mac), as usadas mais recentemente. As outras guardam endereço, título, ícone e posição da rolagem, e recarregam quando você as abre de novo. No Windows e no Linux, páginas tocando áudio nunca são descartadas.
 
 ## Fechar, reabrir e buscar
 
 - **Fechar** uma página fecha também as páginas abaixo dela.
 - **Reabrir** (`Ctrl+Shift+T`) traz de volta a última página fechada, com tudo o que estava abaixo dela. Páginas fechadas ficam guardadas por **30 dias**.
 - **Buscar nas farejadas** (`Ctrl+Shift+F` ou a lupa) procura em títulos e endereços, ignora acentos e acha também páginas fechadas.
-- **Mover**: arraste itens na árvore para reorganizar.
-- **Personalizar**: clique direito para renomear (`F2`), escolher um emoji, copiar ou editar o endereço.
+- **Mover**: arraste itens na árvore para reorganizar. No Mac, use clique direito > **Mover para cima** ou **Mover para baixo**.
+- **Personalizar**: clique direito para renomear (`F2`), escolher um emoji, copiar ou editar o endereço. No Mac dá para renomear e copiar o endereço.
 
 ## Copiar e colar como Markdown
 
-Clique direito > copiar como Markdown exporta a página e tudo abaixo dela como uma lista Markdown aninhada, com os links. O caminho contrário também existe: Menu > Importar farejada (Markdown da área de transferência) transforma uma lista Markdown em farejada. Itens com link viram páginas; itens sem link viram pastas. Serve para trazer listas do Notion, Obsidian ou Apple Notas.
+No Windows e no Linux, clique direito > **Copiar como Markdown** exporta a página e tudo abaixo dela como uma lista Markdown aninhada, com os links. O caminho contrário existe só no Windows: Menu > Importar farejada (Markdown da área de transferência) transforma uma lista Markdown em farejada. Itens com link viram páginas; itens sem link viram pastas. Serve para trazer listas do Notion, Obsidian ou Apple Notas.

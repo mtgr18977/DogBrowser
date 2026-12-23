@@ -2,6 +2,8 @@
 
 ## Perfis
 
+> Só no Windows por enquanto. O arquivo `.conf`, mais abaixo, funciona nos três sistemas.
+
 Menu > **Perfis** cria perfis como Trabalho, Faculdade ou Cliente X. Cada perfil tem os seus próprios:
 
 | Separado por perfil |
@@ -26,7 +28,13 @@ Para abrir um perfil direto por um atalho do Windows: `DogBrowser.exe --profile 
 
 ## Arquivo de configurações (.conf)
 
-Menu > **Arquivo de configurações (.conf)** exporta ou importa um arquivo de texto legível, em português. Ele leva o visual e o comportamento, mas **não leva** senhas, cookies nem páginas.
+Exporte ou importe um arquivo de texto legível, em português. O formato é o mesmo nos três sistemas. Ele leva o visual e o comportamento, mas **não leva** senhas, cookies nem páginas.
+
+| Sistema | Onde |
+|---|---|
+| Windows | Menu > **Arquivo de configurações (.conf)** |
+| Linux | Menu > **Arquivo de configurações** |
+| Mac | Ajustes > **Arquivo .conf** |
 
 ```ini
 [aparencia]
@@ -87,6 +95,8 @@ exemplo.com.br = bloqueador_pausado, popups_como_pagina
 O Dog é tolerante com a escrita: aceita `sim`/`não`, `s`/`n`, `ligado`/`desligado`, `true`/`false` e `1`/`0`; ignora acentos e maiúsculas; e "Barra lateral" vale o mesmo que `barra_lateral`. Linhas que ele não entende são ignoradas com um aviso. A busca padrão é o [DuckDuckGo](https://duckduckgo.com).
 
 ### Ligar um perfil a um .conf
+
+> Só no Windows. No Mac e no Linux, importe o arquivo de novo quando ele mudar.
 
 "Ligar este perfil a um .conf…" mantém o arquivo sempre em dia:
 

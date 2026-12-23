@@ -1,42 +1,64 @@
 # Wiki do Dog Browser 🐕
 
-O Dog Browser é um navegador nativo para Windows e macOS sem abas. Toda a navegação vive numa árvore de páginas na barra lateral, as **farejadas**: cada link aberto vira uma página logo abaixo da página de onde veio, então o histórico é a própria forma da árvore. Ele traz bloqueio de anúncios nativo, temas, perfis e sincronização entre computadores por uma pasta do Google Drive.
+O Dog Browser é um navegador sem abas para Windows, macOS e Linux. Tudo o que você abre fica numa árvore de páginas na barra lateral, as **farejadas**: cada link aberto vira uma página logo abaixo da página de onde veio.
 
-O código é aberto, sob a [licença MIT](../LICENSE).
+![Dog Browser no Windows, tema claro](imagens/windows-claro.png)
 
-## Páginas
+## Comece aqui
+
+| Você quer | Página |
+|---|---|
+| Instalar, atualizar ou desinstalar | [Instalação e atualizações](instalacao-e-atualizacoes.md) |
+| Aprender o básico em alguns minutos | [Primeiros passos](primeiros-passos.md) |
+| Saber o que existe no seu sistema | [O que funciona em cada sistema](recursos.md) |
+| Resolver um problema | [Solução de problemas](solucao-de-problemas.md) |
+
+## Usar
 
 | Página | O que explica |
 |---|---|
 | [Como funcionam as farejadas](farejadas.md) | A árvore, para onde vai cada link, web apps, popups de login, busca, fechar e reabrir |
-| [Atalhos de teclado e mouse](atalhos.md) | Todos os atalhos |
+| [Atalhos de teclado e mouse](atalhos.md) | Os atalhos do Windows, do Linux e do Mac |
 | [Modo de leitura](modo-de-leitura.md) | Só o texto do artigo, com tema, fonte, tamanho e largura (`F9`) |
-| [Bloqueador de anúncios](bloqueador.md) | adblock-rust, listas usadas, anúncios do YouTube, regras por site |
-| [Aparência e temas](temas.md) | Claro, escuro, cores de destaque, Mica, sites que seguem o tema |
-| [Sincronização entre computadores](sincronizacao.md) | Como a pasta do Google Drive leva farejadas e configurações para outro PC |
-| [Perfis e arquivo .conf](perfis-e-conf.md) | Perfis separados e o arquivo de configurações legível |
+| [Bloqueador de anúncios](bloqueador.md) | Como ele bloqueia, listas usadas, anúncios do YouTube, regras por site |
+| [Aparência e temas](temas.md) | Claro, escuro, cores de destaque, sites que seguem o tema |
 | [Favoritos, histórico e downloads](favoritos-historico-downloads.md) | Importar favoritos, Markdown, histórico e gerenciador de downloads |
-| [Instalação e atualizações](instalacao-e-atualizacoes.md) | Instalador, releases, atualização automática, onde ficam os dados |
+| [Sincronização entre computadores](sincronizacao.md) | As mesmas farejadas em vários computadores, por uma pasta na nuvem |
+| [Perfis e arquivo .conf](perfis-e-conf.md) | Perfis separados e o arquivo de configurações legível |
+
+## Por sistema
+
+| Página | O que explica |
+|---|---|
+| [Dog Browser no Mac](macos.md) | Instalar o `.dmg`, o que muda no Mac, YouTube em H.264, assinatura da Apple |
+| [Dog Browser no Linux](linux.md) | Instalar no Arch e no Omarchy, o que muda no Linux |
+
+O Windows é a referência das outras páginas: quando algo é diferente no Mac ou no Linux, a página avisa.
+
+## Confiança
+
+| Página | O que explica |
+|---|---|
 | [Privacidade](privacidade.md) | Com quem o Dog conversa (quase ninguém) |
 | [Segurança](seguranca.md) | O que o Dog bloqueia por você e o que ainda depende de você |
-| [Dog Browser no Mac](macos.md) | Instalar o .dmg, o que é igual e o que muda no Mac, assinatura da Apple |
-| [Dog Browser no Linux](linux.md) | Instalar no Arch e no Omarchy, o que é igual e o que muda no Linux |
-| [Arquitetura](arquitetura.md) | .NET 10, WinUI 3, WebView2, SQLite, Rust, e como as peças se encaixam |
-| [Compilar e contribuir](compilar-e-contribuir.md) | Pré-requisitos, comandos, testes, CI e como mandar um PR |
 | [Licença, créditos e referências](licenca-e-creditos.md) | MIT, licenças de terceiros e o que inspirou o projeto |
 
-## Em uma tabela
+## Desenvolver
 
-| | |
+| Página | O que explica |
 |---|---|
-| Sistema | Windows 10 1809 ou mais novo, Windows 11 (x64 e ARM64); macOS 13 ou mais novo (Apple silicon e Intel) |
-| Motor das páginas | Microsoft Edge WebView2 (Chromium) no Windows, WebKit (o do Safari) no Mac |
-| Interface | WinUI 3 (Windows App SDK), C# / .NET 10 |
-| Dados locais | SQLite (`dog.db`) |
-| Bloqueador | [adblock-rust](https://github.com/brave/adblock-rust) da Brave, numa DLL em Rust |
-| Listas | EasyList, EasyPrivacy, uBlock filters, uBlock Quick fixes |
-| Instalador | Inno Setup, por usuário, sem pedir administrador |
-| Licença | MIT |
-| Telemetria | Nenhuma |
+| [Arquitetura](arquitetura.md) | Os três apps, o que eles compartilham e como as peças se encaixam |
+| [Compilar e contribuir](compilar-e-contribuir.md) | Pré-requisitos, comandos, testes, CI e como mandar um PR |
 
-> Status: em construção. O [plano de implementação](https://claude.ai/artifact/VaDYybm8vsGpyNQ3Q4XKjB) tem a visão geral do projeto.
+## Ficha técnica
+
+| | Windows | Mac | Linux |
+|---|---|---|---|
+| Requisito | Windows 10 1809 ou mais novo, x64 ou ARM64 | macOS 13 ou mais novo, Apple silicon ou Intel | Arch Linux e derivados, x86_64 |
+| Motor das páginas | WebView2 (Chromium) | WebKit | Qt WebEngine (Chromium) |
+| Interface | WinUI 3, C# / .NET 10 | SwiftUI, Swift | Qt 6, Python |
+| Bloqueador | [adblock-rust](https://github.com/brave/adblock-rust) | Content blocker do WebKit | adblock-rust |
+| Dados locais | SQLite (`dog.db`) | SQLite (`dog.db`) | SQLite (`dog.db`) |
+| Pacote | Inno Setup, sem administrador | `.dmg` | pacote do `pacman` |
+
+Licença MIT. Nenhuma telemetria.

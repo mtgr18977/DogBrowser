@@ -1,129 +1,104 @@
 # Dog Browser 🐕
 
-Um browser para Windows, macOS e Linux sem abas: toda a navegação vive numa árvore de páginas na barra lateral, as **farejadas**. Cada link aberto vira uma página logo abaixo da página de onde veio, então o histórico é a própria forma da árvore. Bloqueio de anúncios nativo com EasyList, EasyPrivacy e as listas do uBlock Origin.
+Um navegador sem abas para Windows, macOS e Linux. Tudo o que você abre fica numa árvore na barra lateral, as **farejadas**: cada link vira uma página logo abaixo da página de onde veio, e a árvore mostra o caminho que você fez.
 
-> Status: MVP em construção. Veja a [Wiki do projeto](docs/README.md) e o [plano de implementação](https://claude.ai/artifact/VaDYybm8vsGpyNQ3Q4XKjB).
+[**Baixar a última versão**](https://github.com/mtgr18977/DogBrowser/releases/latest) · [Instalar](#instalar) · [Primeiros passos](docs/primeiros-passos.md) · [Wiki](docs/README.md)
 
-## Baixar
+![Dog Browser no Windows, tema escuro: a árvore de farejadas à esquerda e a página aberta à direita](docs/imagens/windows-escuro.png)
 
-Cada PR mesclado na `main` gera um [Release](https://github.com/mtgr18977/DogBrowser/releases) com o instalador (`DogBrowser-Setup-…-x64.exe` ou `-arm64.exe`) e zips portáteis, tudo compilado no Actions. O instalador não pede administrador: instala em `%LOCALAPPDATA%\Programs\Dog Browser`, cria o atalho no Menu Iniciar e aparece em Aplicativos instalados para desinstalar. Seus dados ficam em `%LOCALAPPDATA%\DogBrowser` e sobrevivem a atualizações.
+> O Dog está em desenvolvimento ativo. Cada mudança mesclada na `main` vira um [release](https://github.com/mtgr18977/DogBrowser/releases).
 
-No Mac, baixe o `DogBrowser-…-macOS.dmg` do mesmo release e arraste o Dog Browser para Aplicativos. Ele roda em Apple silicon e Intel, no macOS 13 ou mais novo. Enquanto o app não tiver assinatura da Apple, o macOS pede uma liberação na primeira vez: Ajustes do Sistema > Privacidade e Segurança > "Abrir Mesmo Assim". Veja [Dog Browser no Mac](docs/macos.md).
+## O que ele faz
 
-No Linux (Arch, Omarchy), baixe o `DogBrowser-linux-x86_64.pkg.tar.zst` do mesmo release e rode `sudo pacman -U DogBrowser-linux-x86_64.pkg.tar.zst`. Veja [Dog Browser no Linux](docs/linux.md).
-
-O app instalado no Windows procura versão nova uma vez por dia. Quando há, aparece um aviso discreto na barra lateral; "Atualizar" baixa o instalador do release, instala por cima e reabre o Dog. Também dá para procurar na hora em Menu > Procurar atualizações agora.
-
-## Como usar
-
-| Ação | Como |
+| Recurso | O que você ganha |
 |---|---|
-| Abrir endereço ou buscar | `Ctrl+L` (ou `Ctrl+T`), digitar e `Enter`: nova página no fim da farejada atual |
-| Abrir na página atual | `Shift+Enter` na caixa de endereço |
-| Abrir link | Clique: nova página abaixo da atual |
-| Abrir link ao lado (side trail) | `Shift+clique` |
-| Abrir link em segundo plano | `Ctrl+clique` ou botão do meio |
-| Duplicar página já aberta | `Alt+clique` (sem isso, o Dog foca a página que já existe) |
-| Fechar página e as de baixo | `Ctrl+W`, `Del` na árvore, clique com a rodinha no item ou o botão redondo que aparece ao passar o mouse |
-| Voltar | Botão ← ou `Alt+←`. Sem histórico na página, vai para a página de onde ela veio (`Alt+↑`) |
-| Recarregar | Botão ↻, `F5` ou `Ctrl+R` |
-| Buscar nas farejadas | Lupa no cabeçalho ou `Ctrl+Shift+F`. Ignora acentos; `↑`/`↓` e `Enter` abrem; acha páginas fechadas também |
-| Próxima / anterior página | `Ctrl+Tab` / `Ctrl+Shift+Tab` (ou `Ctrl+PgDn` / `Ctrl+PgUp`), na ordem da árvore |
-| Desfazer fechamento | `Ctrl+Shift+T` (fica guardado por 30 dias) |
-| Nova farejada | `Ctrl+Shift+N` |
-| Esconder a barra lateral | `Ctrl+Shift+B` |
-| Renomear, emoji, copiar como Markdown, regras do site | Clique direito no item da árvore |
-| Histórico | Relógio no rodapé ou `Ctrl+H`. Agrupado por dia, busca sem acentos, clique direito para apagar; lixeira limpa a última hora, hoje ou tudo. Guardado por 90 dias, só neste computador |
-| Downloads | Seta no rodapé ou `Ctrl+J`. Abre sozinho quando um download começa: progresso, pausar, continuar, cancelar, abrir e mostrar na pasta. Os arquivos vão para a pasta Downloads |
-| Modo de leitura | Botão de livro ao lado do ↻ ou `F9`. Mostra só o texto do artigo, com tema claro, sépia ou escuro, fonte, tamanho e largura ajustáveis (botão **Aa**). `Esc` ou `F9` volta à página |
-| Todos os atalhos | `F1` ou Menu > Atalhos de teclado |
+| [Farejadas](docs/farejadas.md) | Uma árvore de páginas no lugar das abas. Dá para nomear, arrumar, buscar e reabrir o que foi fechado nos últimos 30 dias |
+| [Bloqueador de anúncios](docs/bloqueador.md) | Bloqueia anúncios e rastreadores sem extensão, com o EasyList e o EasyPrivacy. No Windows e no Linux, também com as listas do uBlock Origin |
+| [Web apps](docs/farejadas.md#web-apps-links-no-lugar) | Gmail, Google Docs, YouTube, Fastmail e Claude funcionam como apps: os cliques ficam na mesma página |
+| [Modo de leitura](docs/modo-de-leitura.md) | `F9` mostra só o texto do artigo, com tema, fonte, tamanho e largura ajustáveis (Windows e Linux) |
+| [Temas](docs/temas.md) | Claro, escuro ou igual ao sistema, com 6 cores de destaque |
+| [Sincronização](docs/sincronizacao.md) | As mesmas farejadas em vários computadores, por uma pasta do Google Drive, Dropbox ou Syncthing. Sem conta e sem servidor do Dog |
+| [Perfis](docs/perfis-e-conf.md) | Trabalho e casa separados, cada um com os seus logins e na sua janela (Windows) |
+| [Arquivo .conf](docs/perfis-e-conf.md#arquivo-de-configurações-conf) | Todas as configurações num arquivo de texto em português |
+| [Privacidade](docs/privacidade.md) | Nenhuma telemetria |
 
-Em web apps (Gmail, Fastmail, Claude, YouTube, Google Docs…) cliques comuns ficam na mesma página, como num app; `Ctrl+clique` ainda cria uma página nova. Isso é configurável por site no menu de contexto.
+Nem tudo existe nos três sistemas ainda. A página [O que funciona em cada sistema](docs/recursos.md) tem a comparação completa.
 
-### Perfis
+## Instalar
 
-Menu > **Perfil** cria perfis (Trabalho, Faculdade…). Cada um tem farejadas, histórico, downloads, configurações, logins e cookies próprios e abre na sua janela, então dá para usar dois ao mesmo tempo. O perfil padrão continua na pasta de sempre (`%LOCALAPPDATA%\DogBrowser\Default`); os outros ficam em `%LOCALAPPDATA%\DogBrowser\Profiles`. Com a sincronização ligada, cada perfil usa uma subpasta própria.
+| Sistema | Arquivo do [último release](https://github.com/mtgr18977/DogBrowser/releases/latest) | Requisito |
+|---|---|---|
+| Windows (Intel/AMD) | `DogBrowser-Setup-<versão>-x64.exe` | Windows 10 1809 ou mais novo |
+| Windows (ARM, Snapdragon) | `DogBrowser-Setup-<versão>-arm64.exe` | Windows 10 1809 ou mais novo |
+| macOS | `DogBrowser-<versão>-macOS.dmg` | macOS 13 ou mais novo, Apple silicon ou Intel |
+| Arch Linux, Omarchy | `DogBrowser-linux-x86_64.pkg.tar.zst` | x86_64 |
 
-### Arquivo de configurações (.conf)
+### Windows
 
-Menu > **Arquivo de configurações** exporta ou importa um `.conf` legível, em português, com tema, cor de destaque, Mica, largura da barra lateral, bloqueador, busca, atualizações e regras de sites. Não leva senhas, cookies nem páginas.
+1. Baixe o instalador e abra. Ele não pede administrador.
+2. Se o SmartScreen avisar que o app não é reconhecido, clique em **Mais informações** e em **Executar assim mesmo**. O aviso aparece porque o instalador ainda não tem assinatura de código.
+3. Abra o Dog Browser pelo Menu Iniciar.
 
-```ini
-[aparencia]
-tema = escuro
-destaque = oceano
-mica = sim
+O Dog procura versão nova uma vez por dia e se atualiza quando você clica em **Atualizar**. Há também uma [versão portátil](docs/instalacao-e-atualizacoes.md#versão-portátil) em zip.
 
-[barra_lateral]
-largura = 300
+### macOS
 
-[sites]
-mail.google.com = links_no_lugar
-```
+1. Abra o `.dmg` e arraste o Dog Browser para **Aplicativos**.
+2. Abra o app. O macOS vai dizer que não pode verificá-lo, porque ele ainda não tem assinatura da Apple.
+3. Vá em **Ajustes do Sistema > Privacidade e Segurança**, role até o fim e clique em **Abrir Mesmo Assim**.
 
-"Ligar este perfil a um .conf" mantém o arquivo em dia: o Dog lê o arquivo ao abrir, se ele mudou, e grava nele cada mudança. Com o arquivo no Google Drive, o mesmo visual vai para outro computador ou outro perfil. Linhas que o Dog não entende são ignoradas com um aviso.
+No Mac a atualização é manual: baixe o `.dmg` novo. Veja [Dog Browser no Mac](docs/macos.md).
 
-## Arquitetura
-
-```
-src/DogBrowser.Core      Árvore (TrailStore), roteador de navegação, regras por site, SQLite, Markdown
-src/DogBrowser.Adblock   Wrapper C# do motor nativo, download e cache das listas
-native/dogblock          DLL em Rust: C ABI sobre o adblock-rust (Brave)
-src/DogBrowser.App       App WinUI 3 + WebView2
-tests/                   Testes xUnit (rodam em Linux e Windows)
-```
-
-- **TrailStore** é a única fonte de verdade. A UI só lê dele, o roteador só escreve nele, e cada mudança vai para o SQLite na hora.
-- **NavigationRouter** decide o destino de cada navegação: popup de login fora da árvore, focar página existente, filho, irmão ou nova página na farejada.
-- **Pool de WebViews**: no máximo 6 páginas vivas; as outras guardam URL, título, ícone e rolagem e recarregam ao serem abertas. Páginas tocando áudio não são descartadas.
-- **Bloqueador**: cada requisição passa pelo adblock-rust (cerca de 3 µs por requisição com as listas reais); o CSS cosmético entra por uma folha de estilo construída, que o CSP das páginas não bloqueia.
-
-## Compilar
-
-Pré-requisitos: Windows 10 1809+ ou 11, [.NET 10 SDK](https://dotnet.microsoft.com/download), [Rust](https://rustup.rs), Visual Studio 2022/2026 com a carga "Desenvolvimento de aplicativos WinUI" (ou só o SDK).
-
-```powershell
-cargo build --release --manifest-path native/dogblock/Cargo.toml
-dotnet test --project tests/DogBrowser.Core.Tests
-dotnet test --project tests/DogBrowser.Adblock.Tests
-dotnet publish src/DogBrowser.App -c Release -r win-x64 -p:Platform=x64 -o publish
-.\publish\DogBrowser.exe
-```
-
-O CI (GitHub Actions) compila para x64 e ARM64 e publica o app pronto como artefato de cada execução.
-
-No Mac (Xcode 16 ou mais novo):
+### Linux (Arch e Omarchy)
 
 ```bash
-cd mac
-swift test
-scripts/build-app.sh 0.1.0      # gera "mac/dist/Dog Browser.app" universal
-scripts/make-dmg.sh 0.1.0       # gera mac/dist/DogBrowser-0.1.0-macOS.dmg
+curl -LO https://github.com/mtgr18977/DogBrowser/releases/latest/download/DogBrowser-linux-x86_64.pkg.tar.zst
+sudo pacman -U DogBrowser-linux-x86_64.pkg.tar.zst
 ```
 
-No Linux, veja [Compilar](docs/linux.md#compilar).
+Abra pelo lançador de apps ou rode `dogbrowser`. Veja [Dog Browser no Linux](docs/linux.md).
 
-Os dados ficam em `%LOCALAPPDATA%\DogBrowser\Default` (árvore em `dog.db`, perfil do WebView2, listas de bloqueio).
+O guia completo, com navegador padrão, atualização, desinstalação e conferência do arquivo baixado, está em [Instalação e atualizações](docs/instalacao-e-atualizacoes.md). Se algo não funcionar, veja [Solução de problemas](docs/solucao-de-problemas.md).
+
+## Usar em um minuto
+
+No Mac, use `⌘` no lugar de `Ctrl` nestes atalhos.
+
+| Para | Faça |
+|---|---|
+| Abrir um endereço ou buscar | `Ctrl+L`, digite e tecle `Enter` |
+| Seguir um link | Clique: a página nova entra abaixo da atual na árvore |
+| Abrir um link sem sair da página | `Ctrl+clique` ou botão do meio |
+| Abrir um link ao lado da página atual | `Shift+clique` |
+| Começar outro assunto | `Ctrl+Shift+N` cria uma farejada |
+| Achar uma página | `Ctrl+Shift+F` busca nas farejadas, inclusive nas fechadas |
+| Fechar a página e as que saíram dela | `Ctrl+W` |
+| Desfazer o fechamento | `Ctrl+Shift+T` |
+
+Siga os [Primeiros passos](docs/primeiros-passos.md) para montar a sua primeira farejada, ou veja [todos os atalhos](docs/atalhos.md).
+
+## Compilar e contribuir
+
+São três apps nativos no mesmo repositório, com o mesmo formato de dados:
+
+| Pasta | App |
+|---|---|
+| `src/` | Windows: C#, .NET 10, WinUI 3 e WebView2 |
+| `mac/` | macOS: Swift, SwiftUI e WebKit |
+| `linux/` | Linux: Python, Qt 6 e Qt WebEngine |
+| `native/dogblock` | Bloqueador do Windows e do Linux: Rust, sobre o adblock-rust da Brave |
+
+[Compilar e contribuir](docs/compilar-e-contribuir.md) tem os pré-requisitos, os comandos e os testes. [Arquitetura](docs/arquitetura.md) explica como as peças se encaixam. Bugs e ideias vão nas [issues](https://github.com/mtgr18977/DogBrowser/issues).
 
 ## Licença
 
-O código do Dog Browser é distribuído sob a [licença MIT](LICENSE).
+O código do Dog Browser é distribuído sob a [licença MIT](LICENSE). O app usa componentes e listas de terceiros com licenças próprias, entre eles adblock-rust (MPL-2.0), scriptlets do uBlock Origin (GPLv3) e EasyList (GPLv3 ou CC BY-SA 3.0). A relação completa está em [Licença, créditos e referências](docs/licenca-e-creditos.md).
 
 ## Política de assinatura de código
 
-Assinatura de código gratuita fornecida por [SignPath.io](https://about.signpath.io), certificado da [SignPath Foundation](https://signpath.org).
+Assinatura de código gratuita fornecida por [SignPath.io](https://about.signpath.io), certificado da [SignPath Foundation](https://signpath.org). A assinatura ainda não está ativa: os instaladores publicados até agora saem sem ela.
 
 - Autores e revisores: [mtgr18977](https://github.com/mtgr18977) (dono do repositório). Contribuições de outras pessoas entram só por pull request revisado e mesclado por ele.
 - Aprovação da assinatura: [mtgr18977](https://github.com/mtgr18977). Só são assinados os instaladores compilados pelo GitHub Actions a partir da `main`.
 
-**Privacidade:** o Dog Browser não envia dados a nenhum servidor do projeto e não tem telemetria. Fora os sites que você abre, ele só se conecta para baixar as listas de bloqueio de anúncios (listadas abaixo), uma vez por dia, dos sites de quem as publica ou de cópias delas no GitHub. Uma vez por dia ele também pergunta ao GitHub (api.github.com) se há versão nova; dá para desligar em Menu > Procurar atualizações ao abrir. A sincronização entre computadores, se você ligar, só escreve arquivos numa pasta do seu computador (por exemplo a do Google Drive).
-
-## Licenças de terceiros
-
-- [Inno Setup](https://jrsoftware.org/isinfo.php), usado para gerar o instalador
-- [adblock-rust](https://github.com/brave/adblock-rust), Brave Software, MPL-2.0
-- [EasyList e EasyPrivacy](https://easylist.to/pages/licence.html), The EasyList authors, GPLv3 ou CC BY-SA 3.0
-- [uBlock Origin filters](https://github.com/uBlockOrigin/uAssets), GPLv3
-- [Scriptlets do uBlock Origin](https://github.com/gorhill/uBlock), GPLv3: convertidos no build por `tools/build-scriptlets.mjs` e distribuídos como `scriptlets.json` ao lado do executável. São eles que tiram os anúncios de vídeo do YouTube.
-
-As listas são baixadas pelo app, não embutidas no código.
+**Privacidade:** o Dog Browser não envia dados a nenhum servidor do projeto e não tem telemetria. Fora os sites que você abre, ele só se conecta para baixar as listas de bloqueio de anúncios, dos sites de quem as publica ou de cópias delas no GitHub, e, no Windows e no Linux, para perguntar ao GitHub uma vez por dia se há versão nova. As duas coisas podem ser desligadas. A sincronização, se você ligar, só escreve arquivos numa pasta do seu computador. Veja [Privacidade](docs/privacidade.md).

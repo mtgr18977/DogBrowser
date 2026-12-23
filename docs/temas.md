@@ -1,12 +1,20 @@
 # Aparência e temas
 
-A interface é minimalista: cores neutras e uma única cor de destaque. Tudo fica no Menu, na parte de aparência.
+A interface é minimalista: cores neutras e uma única cor de destaque. As opções são as mesmas nos três sistemas, menos o Mica, que é do Windows 11.
+
+| Sistema | Onde |
+|---|---|
+| Windows | Paleta no rodapé da barra lateral |
+| Linux | Menu > **Aparência** |
+| Mac | Ajustes > **Aparência** |
+
+![Painel Aparência no Windows, tema escuro com a cor Lavanda](imagens/windows-aparencia.png)
 
 ## Tema
 
 | Opção | Efeito |
 |---|---|
-| Sistema (padrão) | Segue o modo claro/escuro do Windows |
+| Sistema (padrão) | Segue o modo claro/escuro do sistema |
 | Claro | Sempre claro |
 | Escuro | Sempre escuro |
 
@@ -27,9 +35,9 @@ Cada cor tem um tom ajustado para o tema claro e outro para o escuro, testados p
 
 | Opção | Efeito |
 |---|---|
-| Mica | Fundo translúcido do Windows 11 |
-| Sites seguem o tema | Pede aos sites o mesmo tema claro/escuro do Dog (`prefers-color-scheme`). Desligado, os sites seguem o Windows |
-| Largura da barra lateral | Arraste a borda; vai de 200 a 640 pixels e fica salva |
+| Fundo translúcido (Mica) | Só no Windows 11 |
+| Sites seguem o tema | Pede aos sites o mesmo tema claro/escuro do Dog (`prefers-color-scheme`). Desligado, os sites seguem o sistema. No Linux, os sites sempre seguem o tema do Dog |
+| Largura da barra lateral | Arraste a borda; vai de 200 a 640 pixels no Windows e no Linux, e fica salva |
 
 ## Onde isso fica guardado
 
@@ -37,4 +45,4 @@ As escolhas ficam como configurações `appearance.*` no `dog.db`. Por isso elas
 
 ## Capturas de tela
 
-O CI abre o app de verdade e tira capturas de cada tema (`DogBrowser.exe --screenshots <pasta>`). Elas ficam no artefato `DogBrowser-screenshots` de cada execução do [workflow de build](https://github.com/mtgr18977/DogBrowser/actions).
+O CI abre cada app de verdade e tira capturas dos temas (`--screenshots <pasta>`). Elas ficam nos artefatos `DogBrowser-screenshots`, `DogBrowser-macOS-screenshots` e `DogBrowser-linux-screenshots` de cada execução do [workflow de build](https://github.com/mtgr18977/DogBrowser/actions).

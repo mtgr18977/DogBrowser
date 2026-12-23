@@ -1,8 +1,8 @@
 # Sincronização entre computadores
 
-O Dog sincroniza **por uma pasta**, não por um servidor. Você escolhe uma pasta que um app de nuvem já mantém igual entre os computadores (Google Drive para computador, OneDrive, Dropbox…), e o app de nuvem move os arquivos. O Dog não tem conta, não usa a API do Google e não manda nada para servidor nenhum do projeto.
+O Dog sincroniza **por uma pasta**, não por um servidor. Você escolhe uma pasta que um app de nuvem já mantém igual entre os computadores (Google Drive para computador, OneDrive, Dropbox…), e o app de nuvem move os arquivos. Funciona entre Windows, Mac e Linux, em qualquer combinação. O Dog não tem conta, não usa a API do Google e não manda nada para servidor nenhum do projeto.
 
-## Ligar
+## Ligar no Windows
 
 1. Instale o [Google Drive para computador](https://www.google.com/drive/download/) (ou outro app de nuvem com pasta local).
 2. No Dog: Menu > **Sincronização entre computadores…**
@@ -11,13 +11,22 @@ O Dog sincroniza **por uma pasta**, não por um servidor. Você escolhe uma past
 
 A mesma janela mostra o nome deste computador, a última leitura, a última gravação e o último erro.
 
+## Ligar no Mac e no Linux
+
+| Sistema | Onde | Detalhe |
+|---|---|---|
+| Mac | Ajustes > **Sincronização** | **Usar o Google Drive** encontra a pasta sozinho. **Escolher pasta…** aceita qualquer outra |
+| Linux | Menu > **Sincronização** > **Escolher a pasta…** | O Google não tem app do Drive para Linux. Use Syncthing, Dropbox ou rclone |
+
+Aponte todos os computadores para a **mesma** pasta `DogBrowser`.
+
 ## O que vai e o que fica
 
 | Vai para o outro computador | Fica só neste computador |
 |---|---|
 | Farejadas inteiras, incluindo páginas fechadas | Histórico |
 | Exclusões (para uma página apagada não voltar) | Downloads |
-| Regras de site que você mudou | Logins, cookies e senhas (perfil do WebView2) |
+| Regras de site que você mudou | Logins, cookies e senhas |
 | Bloqueador ligado/desligado | Largura da barra lateral |
 | Modelo de busca | A pasta de sincronização e o id do computador |
 | Tema, cor de destaque, Mica (`appearance.*`) | Procurar atualizações ao abrir |
@@ -40,8 +49,8 @@ Arquivos que o app de nuvem ainda está escrevendo, ou que não são do Dog, sã
 
 ## Com perfis
 
-Com [perfis](perfis-e-conf.md), cada perfil que não é o padrão sincroniza numa subpasta própria (`DogBrowser\Perfis\<nome do perfil>`), então as farejadas de dois perfis nunca se misturam.
+Com [perfis](perfis-e-conf.md) (Windows), cada perfil que não é o padrão sincroniza numa subpasta própria (`DogBrowser\Perfis\<nome do perfil>`), então as farejadas de dois perfis nunca se misturam.
 
 ## Alternativa: só o visual
 
-Se você quer levar só o tema e as configurações, sem as farejadas, use um [arquivo .conf](perfis-e-conf.md) ligado ao perfil e guarde-o no Google Drive.
+Para levar só o tema e as configurações, sem as farejadas, use um [arquivo .conf](perfis-e-conf.md). No Windows, o perfil pode ficar ligado a um `.conf` guardado na nuvem. No Mac e no Linux, exporte e importe.
