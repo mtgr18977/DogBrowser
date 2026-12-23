@@ -18,6 +18,9 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/DogBrowser"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD/" Resources/Info.plist > "$APP/Contents/Info.plist"
+mkdir -p "$APP/Contents/Resources/Reader"
+cp ../src/DogBrowser.App/Browser/Reader/{Readability,Readability-readerable,reader}.js \
+  ../src/DogBrowser.App/Browser/Reader/LICENSE-Readability.md "$APP/Contents/Resources/Reader/"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
 # App icon from the 1024 px PNG.

@@ -74,9 +74,9 @@ Uma farejada longa pode ter dezenas de páginas, e manter um navegador inteiro v
 - **Fechar** uma página fecha também as páginas abaixo dela.
 - **Reabrir** (`Ctrl+Shift+T`) traz de volta a última página fechada, com tudo o que estava abaixo dela. Páginas fechadas ficam guardadas por **30 dias**.
 - **Buscar nas farejadas** (`Ctrl+Shift+F` ou a lupa) procura em títulos e endereços, ignora acentos e acha também páginas fechadas.
-- **Mover**: arraste itens na árvore para reorganizar. No Mac, use clique direito > **Mover para cima** ou **Mover para baixo**.
-- **Personalizar**: clique direito para renomear (`F2`), escolher um emoji, copiar ou editar o endereço. No Mac dá para renomear e copiar o endereço.
+- **Mover**: arraste itens na árvore para reorganizar. Solte no meio de um item para pôr dentro dele, ou na borda para pôr antes ou depois. No Mac, o clique direito também tem **Mover para cima** e **Mover para baixo**.
+- **Personalizar**: clique direito para renomear (`F2`), escolher um emoji, copiar ou editar o endereço. No Mac dá para copiar o endereço, mas não editar.
 
 ## Copiar e colar como Markdown
 
-No Windows e no Linux, clique direito > **Copiar como Markdown** exporta a página e tudo abaixo dela como uma lista Markdown aninhada, com os links. O caminho contrário existe só no Windows: Menu > Importar farejada (Markdown da área de transferência) transforma uma lista Markdown em farejada. Itens com link viram páginas; itens sem link viram pastas. Serve para trazer listas do Notion, Obsidian ou Apple Notas.
+Clique direito > **Copiar como Markdown** exporta a página e tudo abaixo dela como uma lista Markdown aninhada, com os links. No caminho contrário, Menu > **Importar farejada (Markdown da área de transferência)** (no Mac, menu **Arquivo**) transforma uma lista Markdown em farejada. Itens com link viram páginas; itens sem link viram pastas. Serve para trazer listas do Notion, Obsidian ou Apple Notas.

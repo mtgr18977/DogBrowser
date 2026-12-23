@@ -313,6 +313,25 @@ public final class TrailStore {
         notify(TrailChange(kind: .moved, node: node, oldParentId: oldParent))
     }
 
+    /// Where an item dragged in the sidebar lands, relative to the row under the pointer.
+    public enum DropPlace: Sendable { case before, into, after }
+
+    /// Moves a node to where it was dropped. `isExpanded` is about the target row: the gap right
+    /// below an open row is the place of its first child.
+    public func drop(_ id: Int64, on targetId: Int64, _ place: DropPlace, isExpanded: Bool) throws {
+        guard id != targetId, let target = nodes[targetId] else { return }
+        switch place {
+        case .into:
+            try move(id, to: targetId, index: .max)
+        case .after where isExpanded && !children(of: targetId).isEmpty:
+            try move(id, to: targetId, index: 0)
+        case .before, .after:
+            let siblings = children(of: target.parentId).filter { $0.id != id }
+            guard let i = siblings.firstIndex(where: { $0.id == targetId }) else { return }
+            try move(id, to: target.parentId, index: place == .after ? i + 1 : i)
+        }
+    }
+
     /// Removes a node and its whole subtree for good, leaving tombstones for other computers.
     public func delete(_ id: Int64) {
         guard let node = nodes[id] else { return }

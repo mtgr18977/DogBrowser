@@ -6,6 +6,9 @@ import WebKit
 /// A web view that knows which page of the tree it shows.
 final class DogWebView: WKWebView {
     var nodeId: Int64 = 0
+    var readerOpen = false
+    /// Readability's quick check of the loaded page: the book button is brighter on articles.
+    var looksReadable = false
 }
 
 /// Avoids the retain cycle WKUserContentController would create with its handler.
@@ -86,6 +89,7 @@ final class PageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
         let ucc = WKUserContentController()
         addUserScripts(to: ucc)
         ucc.add(WeakScriptHandler(self), name: "dog")
+        ucc.add(WeakScriptHandler(self), contentWorld: ReaderScript.world, name: ReaderScript.handlerName)
         config.userContentController = ucc
         return config
     }
@@ -158,7 +162,52 @@ final class PageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
         for (_, wv) in liveViews { model.adblock.apply(to: wv.configuration.userContentController, url: wv.url?.absoluteString) }
     }
 
-    func applyAppearance() { for (_, wv) in liveViews { applyAppearance(to: wv) } }
+    func applyAppearance() {
+        for (_, wv) in liveViews { applyAppearance(to: wv) }
+        refreshReaders()
+    }
+
+    // MARK: reading mode
+
+    private var readerConfig: String {
+        ReaderSettings.load(model.db.getSetting).config(appIsDark: model.appIsDark, accent: model.appearance.accent)
+    }
+
+    func toggleReader(_ wv: DogWebView) {
+        wv.evaluateJavaScript(ReaderScript.toggle(readerConfig), in: nil, in: ReaderScript.world) { [weak self, weak wv] result in
+            MainActor.assumeIsolated {
+                guard let self, let wv else { return }
+                if case .success(let state) = result {
+                    wv.readerOpen = state as? String == "opened"
+                } else {
+                    wv.readerOpen = false
+                    self.model.showToast("Esta página não abre no modo de leitura.")
+                }
+                self.stateChanged(wv)
+            }
+        }
+    }
+
+    /// The theme, the accent or the reading choices changed: recolor the open reading views.
+    func refreshReaders() {
+        for (_, wv) in liveViews where wv.readerOpen {
+            wv.evaluateJavaScript(ReaderScript.update(readerConfig), in: nil, in: ReaderScript.world)
+        }
+    }
+
+    private func readerMessage(_ body: [String: Any], from wv: DogWebView) {
+        switch body["type"] as? String {
+        case "reader": // closed from inside the page (Esc, the × button)
+            wv.readerOpen = body["open"] as? Bool == true
+            stateChanged(wv)
+        case "reader-prefs" where wv.readerOpen:
+            ReaderSettings { name in body[name].map { "\($0)" } }.save { model.db.setSetting($0, $1) }
+            refreshReaders()
+            model.sync.schedulePush()
+        default:
+            break
+        }
+    }
 
     /// "Sites follow the theme": the page sees the app's light/dark; otherwise the system's.
     private func applyAppearance(to wv: WKWebView) {
@@ -176,6 +225,10 @@ final class PageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
         // Only the page itself (our script runs in the main frame), never an ad in an iframe.
         guard message.frameInfo.isMainFrame, let body = message.body as? [String: Any], let type = body["type"] as? String,
               let wv = message.webView as? DogWebView else { return }
+        if message.name == ReaderScript.handlerName {
+            readerMessage(body, from: wv)
+            return
+        }
         switch type {
         case "link":
             // Any script on the page can post this, not only our click handler: web addresses
@@ -262,6 +315,13 @@ final class PageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
         guard let wv = webView as? DogWebView, let url = wv.url?.absoluteString, url.hasPrefix("http") else { return }
         model.db.addVisit(url: url, title: wv.title ?? "")
         model.trails.updatePage(wv.nodeId, url: url, title: (wv.title?.isEmpty == false) ? wv.title : nil)
+        wv.evaluateJavaScript(ReaderScript.isReadable, in: nil, in: ReaderScript.world) { [weak self, weak wv] result in
+            MainActor.assumeIsolated {
+                guard let self, let wv, case .success(let readable) = result else { return }
+                wv.looksReadable = readable as? Bool == true
+                self.stateChanged(wv)
+            }
+        }
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
@@ -358,6 +418,10 @@ final class PageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         dialogStates[ObjectIdentifier(webView)] = nil // a new document starts with a clean slate
+        guard let wv = webView as? DogWebView else { return }
+        wv.readerOpen = false
+        wv.looksReadable = false
+        stateChanged(wv)
     }
 
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo,

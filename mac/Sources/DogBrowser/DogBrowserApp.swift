@@ -110,6 +110,18 @@ struct DogCommands: Commands {
             Button("Reabrir página fechada") { target.reopenLastClosed() }
                 .keyboardShortcut("t", modifiers: [.command, .shift])
         }
+        CommandGroup(after: .importExport) {
+            Button("Importar favoritos…") { target.importBookmarksVisible = true }
+            Button("Importar farejada (Markdown da área de transferência)") { target.importMarkdown() }
+        }
+        CommandGroup(after: .textEditing) {
+            Button("Procurar na página…") { target.openFind() }
+                .keyboardShortcut("f")
+            Button("Procurar próximo") { target.findNext() }
+                .keyboardShortcut("g")
+            Button("Procurar anterior") { target.findNext(backwards: true) }
+                .keyboardShortcut("g", modifiers: [.command, .shift])
+        }
         CommandGroup(after: .sidebar) {
             Button("Buscar nas farejadas") {
                 target.sidebarVisibility = .all
@@ -119,6 +131,8 @@ struct DogCommands: Commands {
             Divider()
             Button("Recarregar página") { target.reload() }
                 .keyboardShortcut("r")
+            Button("Modo de leitura") { target.toggleReader() }
+                .keyboardShortcut("r", modifiers: [.command, .shift])
             Button("Aumentar") { target.zoom(1.1) }
                 .keyboardShortcut("+")
             Button("Diminuir") { target.zoom(1 / 1.1) }

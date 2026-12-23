@@ -2,28 +2,27 @@
 
 ## Importar favoritos
 
-> No Windows e no Linux. No Mac, os favoritos importados em outro computador chegam pela [sincronização](sincronizacao.md).
+Menu > **Importar favoritos do Chrome, Edge…** (no Linux e no Mac, **Importar favoritos…**; no Mac, no menu **Arquivo**) encontra sozinho os perfis destes navegadores no seu usuário:
 
-Menu > **Importar favoritos do Chrome, Edge…** (no Linux, **Importar favoritos…**) encontra sozinho os perfis destes navegadores no seu usuário:
-
-| Navegador | Windows (dentro de `%LOCALAPPDATA%`) | Linux (dentro de `~/.config`) |
-|---|---|---|
-| Chromium | não procura | `chromium` |
-| Google Chrome | `Google\Chrome\User Data` | `google-chrome` |
-| Microsoft Edge | `Microsoft\Edge\User Data` | `microsoft-edge` |
-| Brave | `BraveSoftware\Brave-Browser\User Data` | `BraveSoftware/Brave-Browser` |
-| Vivaldi | `Vivaldi\User Data` | `vivaldi` |
+| Navegador | Windows (dentro de `%LOCALAPPDATA%`) | Mac (dentro de `~/Library/Application Support`) | Linux (dentro de `~/.config`) |
+|---|---|---|---|
+| Chromium | não procura | `Chromium` | `chromium` |
+| Google Chrome | `Google\Chrome\User Data` | `Google/Chrome` | `google-chrome` |
+| Microsoft Edge | `Microsoft\Edge\User Data` | `Microsoft Edge` | `microsoft-edge` |
+| Brave | `BraveSoftware\Brave-Browser\User Data` | `BraveSoftware/Brave-Browser` | `BraveSoftware/Brave-Browser` |
+| Vivaldi | `Vivaldi\User Data` | `Vivaldi` | `vivaldi` |
+| Arc | não procura | `Arc/User Data` | não existe |
 
 Para Firefox, Safari ou qualquer outro, use **Escolher arquivo…** com o HTML de "Exportar favoritos" que todo navegador gera.
 
-Os favoritos entram numa farejada nova: pastas viram pastas e links viram páginas. Nada é aberto até você clicar. O código está em [`BookmarkImport.cs`](../src/DogBrowser.Core/Import/BookmarkImport.cs) (Windows) e em [`bookmarks.py`](../linux/dogbrowser/core/bookmarks.py) (Linux).
+Os favoritos entram numa farejada nova: pastas viram pastas e links viram páginas. Nada é aberto até você clicar. O código está em [`BookmarkImport.cs`](../src/DogBrowser.Core/Import/BookmarkImport.cs) (Windows), em [`BookmarkImport.swift`](../mac/Sources/DogCore/BookmarkImport.swift) (Mac) e em [`bookmarks.py`](../linux/dogbrowser/core/bookmarks.py) (Linux).
 
 ## Importar e exportar Markdown
 
 | Ação | Onde |
 |---|---|
-| Exportar uma página e tudo abaixo dela | Clique direito > Copiar como Markdown (Windows e Linux) |
-| Importar uma lista | Copie a lista e use Menu > Importar farejada (Markdown da área de transferência) (Windows e Linux) |
+| Exportar uma página e tudo abaixo dela | Clique direito > Copiar como Markdown |
+| Importar uma lista | Copie a lista e use Menu > Importar farejada (Markdown da área de transferência). No Mac, no menu Arquivo |
 
 Itens com link viram páginas; itens sem link viram pastas.
 

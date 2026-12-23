@@ -47,6 +47,7 @@ struct SmokeTest {
                 guard model.currentId == first.id else { finish(false, "closing did not go back to the parent") }
                 model.reopenLastClosed()
                 guard model.currentId == child.id else { finish(false, "reopening failed") }
+                try await checkPageTools(log: &log)
                 // The rows the sidebar shows.
                 log.append("sidebar: " + model.rows.map { String(repeating: "  ", count: $0.depth) + $0.title }.joined(separator: " | "))
                 log.append(try await checkPrivateWindow(normalPage: first.id))
@@ -56,6 +57,66 @@ struct SmokeTest {
             }
         }
     }
+}
+
+extension SmokeTest {
+    /// Find in page, the reading mode, the tree's drag and drop and Markdown, on the page now shown.
+    private func checkPageTools(log: inout [String]) async throws {
+        guard let id = model.currentId, let wv = model.pages.liveViews[id] else { throw Failed(what: "no page is shown") }
+        try await waitFor(seconds: 45, "the reopened page to load") { !wv.isLoading && wv.url?.host != nil }
+        let article = """
+            document.body.replaceChildren(...Array.from({ length: 12 }, (_, i) => {
+                const p = document.createElement('p');
+                p.textContent = `Parágrafo ${i}: o cachorro caramelo fareja a rua inteira, volta para casa e dorme na varanda, `.repeat(4);
+                return p;
+            })); true
+            """
+        _ = try await wv.evaluateJavaScript(article)
+
+        model.openFind()
+        model.findText = "varanda"
+        model.findTyped()
+        try await Task.sleep(nanoseconds: 1_000_000_000)
+        let selected = try await wv.evaluateJavaScript("getSelection().toString()") as? String
+        guard selected == "varanda" else { throw Failed(what: "find selected '\(selected ?? "nothing")'") }
+        model.findText = "gato siamês"
+        model.findNext()
+        try await waitFor(seconds: 5, "the search without a match") { model.findFailed }
+        model.closeFind()
+        log.append("find in page: ok")
+
+        model.toggleReader()
+        try await waitFor(seconds: 10, "the reading mode to open") { model.readerOpen }
+        let text = try await wv.evaluateJavaScript("document.querySelector('dog-reader').shadowRoot.querySelector('.content').textContent.length") as? Int ?? 0
+        guard text > 1000 else { throw Failed(what: "the reading view has \(text) characters") }
+        // A choice made in the Aa panel is saved, and the × button tells the app.
+        _ = try await wv.evaluateJavaScript("document.querySelector('dog-reader').shadowRoot.querySelector('[data-theme=sepia]').click()")
+        try await waitFor(seconds: 5, "the reading theme to be saved") { model.db.getSetting("reader.theme") == "sepia" }
+        _ = try await wv.evaluateJavaScript("document.querySelector('dog-reader').shadowRoot.querySelector('.end button').click()")
+        try await waitFor(seconds: 5, "the reading mode to close") { !model.readerOpen }
+        log.append("reading mode: ok, \(text) characters")
+
+        let before = model.trails.get(id)?.parentId
+        let folder = model.trails.createFolder(title: "Pasta")
+        model.drop(id, on: folder.id, .into)
+        guard model.trails.get(id)?.parentId == folder.id, model.rows.contains(where: { $0.id == id }) else { throw Failed(what: "the drop did not move the page") }
+        model.setEmoji(folder.id, "🐕")
+        model.copyMarkdown(folder.id)
+        let markdown = NSPasteboard.general.string(forType: .string) ?? ""
+        guard markdown.hasPrefix("- 🐕 Pasta\n  - [") else { throw Failed(what: "Markdown: \(markdown)") }
+        model.importMarkdown()
+        guard model.currentNode?.title == "Importada", !model.trails.children(of: model.currentId).isEmpty else { throw Failed(what: "the Markdown was not imported") }
+        model.close(model.currentId!)
+        if let before { model.drop(id, on: before, .into) }
+        model.close(folder.id)
+        model.select(id)
+        log.append("drag, emoji and Markdown: ok")
+    }
+}
+
+struct Failed: Error, CustomStringConvertible {
+    let what: String
+    var description: String { what }
 }
 
 extension SmokeTest {
@@ -191,6 +252,16 @@ struct ScreenshotTour {
                 try? await Task.sleep(nanoseconds: 1_500_000_000)
                 notes.append(capture(name))
             }
+            model.toggleReader()
+            try? await waitFor(seconds: 10, "reader") { model.readerOpen }
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            notes.append(capture("5-leitura"))
+            model.toggleReader()
+            model.openFind()
+            model.findText = "caramelo"
+            model.findNext()
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            notes.append(capture("6-procurar"))
             try? notes.joined(separator: "\n").write(toFile: dir + "/notas.txt", atomically: true, encoding: .utf8)
             exit(0)
         }
