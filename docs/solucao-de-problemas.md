@@ -24,7 +24,7 @@ Quer ter certeza de que o arquivo baixado é o publicado? Veja [Conferir o arqui
 | O Google diz que o navegador não é seguro | Tente entrar pela página do serviço, por exemplo `mail.google.com`. O Google às vezes recusa navegadores fora da lista dele |
 | Anúncios nos vídeos do YouTube | No Windows, use Menu > **Atualizar listas de bloqueio** e recarregue a página. No Mac eles ainda passam: veja [o que muda no Mac](macos.md#o-que-muda-no-mac) |
 | No Mac, o YouTube não passa de 1080p | Desligue **Ajustes > Navegação > Vídeos do YouTube em H.264** |
-| Netflix ou Spotify não tocam no Linux | O Qt WebEngine não traz o Widevine, usado por serviços com DRM |
+| Netflix ou Spotify não tocam no Linux | Falta o Widevine, ou ele está velho. Menu > **Netflix, Spotify e DRM…** mostra se o Dog o encontrou; veja [como instalar](linux.md#netflix-spotify-e-drm) |
 
 ## Farejadas e sincronização
 

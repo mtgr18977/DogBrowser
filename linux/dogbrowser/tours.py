@@ -201,6 +201,57 @@ def _profile_steps(window) -> Generator:
     window._show_profile()
 
 
+# A real license from Google's test server, and a real encrypted video, as Shaka Player's demo uses them.
+_DRM = """
+(async () => {
+    const types = { v: 'video/mp4; codecs="avc1.42c01e"', a: 'audio/mp4; codecs="mp4a.40.2"' };
+    const access = await navigator.requestMediaKeySystemAccess('com.widevine.alpha', [{
+        initDataTypes: ['cenc'],
+        videoCapabilities: [{ contentType: types.v, robustness: 'SW_SECURE_CRYPTO' }],
+        audioCapabilities: [{ contentType: types.a, robustness: 'SW_SECURE_CRYPTO' }] }]);
+    const keys = await access.createMediaKeys();
+    window.drm = 'carregou';
+    if (!%s) return;
+    const video = document.body.appendChild(document.createElement('video'));
+    video.muted = true;
+    await video.setMediaKeys(keys);
+    video.addEventListener('encrypted', async (e) => {
+        const session = keys.createSession();
+        session.addEventListener('message', async (m) => {
+            const answer = await fetch('https://cwip-shaka-proxy.appspot.com/no_auth', { method: 'POST', body: m.message });
+            await session.update(await answer.arrayBuffer());
+        });
+        await session.generateRequest(e.initDataType, e.initData);
+    });
+    video.addEventListener('timeupdate', () => { if (video.currentTime > 1) window.drm = 'tocou ' + video.videoHeight; });
+    const source = new MediaSource();
+    video.src = URL.createObjectURL(source);
+    await new Promise((done) => source.addEventListener('sourceopen', done, { once: true }));
+    const buffer = source.addSourceBuffer(types.v);
+    const file = 'https://storage.googleapis.com/shaka-demo-assets/angel-one-widevine/v-0144p-0100k-libx264.mp4';
+    const answer = await fetch(file);
+    if (!answer.ok) throw new Error('vídeo de teste: ' + answer.status);
+    buffer.appendBuffer(await answer.arrayBuffer());
+    await video.play();
+})().catch((e) => { window.drm = 'erro ' + e; });
+"""
+
+
+def _drm_steps(window, play: bool) -> Generator:
+    """With DOG_TEST_DRM=load|play and Widevine on the computer."""
+    assert window.has_widevine, "o Dog não achou o Widevine"
+    yield _Js(window.view, "window.drm = ''; void " + _DRM.strip() % str(play).lower())
+    wanted, value = "tocou" if play else "carregou", ""
+    for _ in range(300):
+        yield 0.1
+        js = _Js(window.view, "window.drm")
+        yield js
+        value = str(js.value)
+        if value.startswith((wanted, "erro")):
+            break
+    assert value.startswith(wanted), f"DRM: {value!r}"
+
+
 def _popups() -> list[Popup]:
     return [w for w in QApplication.topLevelWidgets() if isinstance(w, Popup)]
 
@@ -224,6 +275,11 @@ def _smoke(window, notes: list[str]) -> Generator:
     assert js.value == '["1","/ok.js",1,"undefined","undefined","none","none"]', js.value
     assert "/ads/track.js" not in _Handler.hits and "/swap/lib.js" not in _Handler.hits
     notes.append("bloqueador: requisição, troca, scriptlet antes da página e elementos escondidos")
+
+    if drm := os.environ.get("DOG_TEST_DRM"):
+        yield from _drm_steps(window, drm == "play")
+        notes.append("DRM: " + ("vídeo protegido tocando" if drm == "play" else "Widevine carregado"))
+        return
 
     root = window.current_id
     yield _Js(first, "document.getElementById('next').click()")
