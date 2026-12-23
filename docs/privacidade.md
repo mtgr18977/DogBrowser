@@ -8,7 +8,7 @@ O Dog Browser **não tem telemetria** e não envia dados a nenhum servidor do pr
 |---|---|---|---|
 | Os sites que você abre | Quando você abre | O que qualquer navegador manda | — |
 | easylist.to, ublockorigin.github.io, raw.githubusercontent.com | Uma vez por dia (no Mac, a cada 4 dias) | Um pedido simples para baixar as listas de bloqueio | Desligar o bloqueador |
-| api.github.com e github.com | Uma vez por dia, no Windows e no Linux. O Mac não procura atualizações | Um pedido simples pelo último release, sem identificador | Menu > Procurar atualizações ao abrir |
+| api.github.com e github.com | Uma vez por dia | Um pedido simples pelo último release, sem identificador | Menu > Procurar atualizações ao abrir (no Mac, em Ajustes > Navegação) |
 
 Como em qualquer site, o servidor vê o seu endereço IP. Nenhum id seu, do computador ou do perfil vai junto.
 

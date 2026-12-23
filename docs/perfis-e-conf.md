@@ -2,9 +2,7 @@
 
 ## Perfis
 
-> No Windows e no Linux. O arquivo `.conf`, mais abaixo, funciona nos três sistemas.
-
-Menu > **Perfil** cria perfis como Trabalho, Faculdade ou Cliente X. Cada perfil tem os seus próprios:
+Menu > **Perfil** (no Mac, o menu **Perfil** da barra de menus) cria perfis como Trabalho, Faculdade ou Cliente X. Cada perfil tem os seus próprios:
 
 | Separado por perfil |
 |---|
@@ -14,15 +12,17 @@ Menu > **Perfil** cria perfis como Trabalho, Faculdade ou Cliente X. Cada perfil
 | Logins, cookies e senhas |
 | Pasta de sincronização |
 
+No Mac, os perfis precisam do macOS 14 Sonoma ou mais novo, porque só nele o WebKit separa os logins de cada um. No macOS 13, o Dog funciona só com o perfil padrão.
+
 Cada perfil abre **na sua janela**, num processo próprio, então dá para usar dois ao mesmo tempo. No menu, o perfil atual aparece marcado; os outros abrem com um clique.
 
 O perfil padrão usa a pasta de sempre, então nada muda para quem já usava o Dog.
 
-| Perfil | Dados no Windows | Dados no Linux |
-|---|---|---|
-| Padrão | `%LOCALAPPDATA%\DogBrowser\Default` | `~/.local/share/dogbrowser` |
-| Outros | `%LOCALAPPDATA%\DogBrowser\Profiles\<id>` | `~/.local/share/dogbrowser/profiles/<id>` |
-| Lista de perfis | `%LOCALAPPDATA%\DogBrowser\profiles.json` | `~/.local/share/dogbrowser/profiles.json` |
+| Perfil | Dados no Windows | Dados no Mac | Dados no Linux |
+|---|---|---|---|
+| Padrão | `%LOCALAPPDATA%\DogBrowser\Default` | `~/Library/Application Support/DogBrowser` | `~/.local/share/dogbrowser` |
+| Outros | `%LOCALAPPDATA%\DogBrowser\Profiles\<id>` | `~/Library/Application Support/DogBrowser/Profiles/<id>` | `~/.local/share/dogbrowser/profiles/<id>` |
+| Lista de perfis | `%LOCALAPPDATA%\DogBrowser\profiles.json` | `~/Library/Application Support/DogBrowser/profiles.json` | `~/.local/share/dogbrowser/profiles.json` |
 
 **Apagar um perfil** remove as farejadas, o histórico, os logins e os cookies dele neste computador. Não dá para desfazer. Os arquivos baixados, a pasta de sincronização e o `.conf` ligado a ele ficam. Feche a janela do perfil antes de apagar.
 
@@ -33,6 +33,7 @@ Links que vêm de outros apps abrem no perfil padrão.
 | Sistema | Comando |
 |---|---|
 | Windows | `DogBrowser.exe --profile <id>` |
+| Mac | `open -n -a "Dog Browser" --args --profile trabalho` (o nome ou o id) |
 | Linux | `dogbrowser --profile trabalho` (o nome ou o id) |
 
 No Hyprland, por exemplo:
@@ -41,7 +42,7 @@ No Hyprland, por exemplo:
 bind = SUPER ALT, T, exec, dogbrowser --profile trabalho
 ```
 
-No Linux, se o perfil não existir, ou se dois tiverem o mesmo nome, o Dog avisa e não abre nada.
+No Mac e no Linux, se o perfil não existir, ou se dois tiverem o mesmo nome, o Dog avisa e não abre nada.
 
 ## Arquivo de configurações (.conf)
 
@@ -113,14 +114,12 @@ O Dog é tolerante com a escrita: aceita `sim`/`não`, `s`/`n`, `ligado`/`deslig
 
 ### Ligar um perfil a um .conf
 
-> No Windows e no Linux. No Mac, importe o arquivo de novo quando ele mudar.
-
-"Ligar este perfil a um .conf…" (no Linux, "Ligar a um .conf…") mantém o arquivo sempre em dia:
+"Ligar este perfil a um .conf…" (no Mac e no Linux, "Ligar a um .conf…") mantém o arquivo sempre em dia:
 
 - ao abrir, o Dog lê o arquivo, se ele mudou desde a última vez;
-- no Linux, também lê com o Dog aberto: salve o arquivo no editor e a mudança aparece na hora;
+- no Mac e no Linux, também lê com o Dog aberto: salve o arquivo no editor e a mudança aparece na hora;
 - cada mudança de tema, barra lateral, bloqueador, busca ou regra de site é gravada no arquivo.
 
-O Dog reescreve o arquivo inteiro, então os comentários que você escrever nele se perdem na próxima mudança. Se o arquivo for um link simbólico (dotfiles), no Linux o link continua valendo.
+O Dog reescreve o arquivo inteiro, então os comentários que você escrever nele se perdem na próxima mudança. Se o arquivo for um link simbólico (dotfiles), no Mac e no Linux o link continua valendo.
 
 Com o arquivo numa pasta do Google Drive, o mesmo visual vai para outro computador ou outro perfil. "Desligar do .conf" desfaz a ligação. O código está em [`DogConfig.cs`](../src/DogBrowser.Core/Config/DogConfig.cs).

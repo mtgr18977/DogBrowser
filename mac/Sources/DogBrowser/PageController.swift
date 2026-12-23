@@ -1,5 +1,4 @@
 import AppKit
-import CoreServices
 import DogCore
 import WebKit
 
@@ -23,7 +22,7 @@ final class WeakScriptHandler: NSObject, WKScriptMessageHandler {
 /// Owns the web views: one per open page, created when the page is first shown and kept in an
 /// LRU pool (like the Windows LruPool), so a big tree does not keep hundreds of pages alive.
 @MainActor
-final class PageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKDownloadDelegate {
+final class PageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     static let maxLive = 12
     /// Looks like Safari, so sites (Google sign-in in particular) do not treat it as an embedded web view.
     static let applicationName = "Version/18.2 Safari/605.1.15"
@@ -32,9 +31,7 @@ final class PageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
     private(set) var liveViews: [Int64: DogWebView] = [:]
     private var lru: [Int64] = []
     private var observations: [Int64: [NSKeyValueObservation]] = [:]
-    private var downloads = Set<WKDownload>()
     private var popups: [PopupWindowController] = []
-    private var downloadTargets: [ObjectIdentifier: URL] = [:]
     private let linkLimiter = LinkLimiter(count: 8, per: 3)
 
     /// The view the window shows; the container swaps it in.
@@ -340,8 +337,8 @@ final class PageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
         webView.reload()
     }
 
-    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { startDownload(download) }
-    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { startDownload(download) }
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { model.downloads.start(download) }
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { model.downloads.start(download) }
 
     // MARK: new windows and dialogs
 
@@ -461,57 +458,6 @@ final class PageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
         panel.canChooseDirectories = parameters.allowsDirectories
         panel.canChooseFiles = true
         panel.begin { completionHandler($0 == .OK ? panel.urls : nil) }
-    }
-
-    // MARK: downloads (to ~/Downloads, like Safari)
-
-    private func startDownload(_ download: WKDownload) {
-        download.delegate = self
-        downloads.insert(download)
-    }
-
-    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String,
-                  completionHandler: @escaping (URL?) -> Void) {
-        let folder = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
-        let name = (suggestedFilename as NSString).lastPathComponent
-        var target = folder.appendingPathComponent(name.isEmpty ? "download" : name)
-        let base = target.deletingPathExtension().lastPathComponent, ext = target.pathExtension
-        var n = 1
-        while FileManager.default.fileExists(atPath: target.path) {
-            n += 1
-            target = folder.appendingPathComponent(ext.isEmpty ? "\(base) (\(n))" : "\(base) (\(n)).\(ext)")
-        }
-        model.showToast("Baixando \(target.lastPathComponent)…")
-        downloadTargets[ObjectIdentifier(download)] = target
-        completionHandler(target)
-    }
-
-    func downloadDidFinish(_ download: WKDownload) {
-        downloads.remove(download)
-        if let file = downloadTargets.removeValue(forKey: ObjectIdentifier(download)) {
-            Self.quarantine(file, from: download.originalRequest?.url)
-        }
-        model.showToast("Download concluído na pasta Downloads.")
-    }
-
-    /// Marks a download as coming from the internet, as Safari does, so Gatekeeper checks an app
-    /// or installer before it first runs. Without it a downloaded .app would open unchecked.
-    static func quarantine(_ file: URL, from origin: URL?) {
-        var props: [String: Any] = [
-            kLSQuarantineTypeKey as String: kLSQuarantineTypeWebDownload as String,
-            kLSQuarantineAgentNameKey as String: "Dog Browser",
-        ]
-        if let origin { props[kLSQuarantineDataURLKey as String] = origin }
-        var url = file
-        var values = URLResourceValues()
-        values.quarantineProperties = props
-        try? url.setResourceValues(values)
-    }
-
-    func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
-        downloads.remove(download)
-        downloadTargets.removeValue(forKey: ObjectIdentifier(download))
-        model.showToast("O download falhou: \(error.localizedDescription)")
     }
 }
 

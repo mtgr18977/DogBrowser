@@ -40,8 +40,8 @@ O histórico é diferente das farejadas: as farejadas mostram o que está aberto
 
 ## Downloads
 
-No Windows e no Linux, `Ctrl+J` ou a seta no rodapé. O painel abre sozinho quando um download começa.
+No Windows e no Linux, `Ctrl+J` ou a seta no rodapé. No Mac, `⌥⌘L` ou a seta na barra de ferramentas. O painel abre sozinho quando um download começa.
 
 Nele você acompanha o progresso, pausa, continua ou cancela, abre o arquivo e mostra a pasta onde ele está.
 
-Nos três sistemas, os arquivos vão para a pasta **Downloads**. O Mac ainda não tem o painel. A lista de downloads fica no `dog.db`, só neste computador.
+Os arquivos vão para a pasta **Downloads**. A lista de downloads fica no `dog.db`, só neste computador.

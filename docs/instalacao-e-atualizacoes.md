@@ -42,7 +42,7 @@ Requisito: macOS 13 Ventura ou mais novo.
 2. Abra o app. O macOS avisa que não pode verificá-lo, porque ele ainda não tem assinatura da Apple.
 3. Abra **Ajustes do Sistema > Privacidade e Segurança**, role até o fim e clique em **Abrir Mesmo Assim**.
 
-O passo 3 se repete a cada versão nova. Veja [Dog Browser no Mac](macos.md).
+O passo 3 se repete se você baixar outro `.dmg` à mão, mas não nas atualizações feitas pelo próprio Dog. Veja [Dog Browser no Mac](macos.md).
 
 ## Instalar no Linux
 
@@ -71,9 +71,9 @@ Cada release traz um `SHA256SUMS.txt`. Calcule o código do seu arquivo e compar
 |---|---|
 | Windows | O Dog avisa na barra lateral quando há versão nova. Clique em **Atualizar** |
 | Linux | O Dog avisa. **Atualizar** baixa o pacote, confere o SHA-256 e abre o `pacman` num terminal para você confirmar |
-| Mac | Baixe o `.dmg` novo e substitua o app em Aplicativos |
+| Mac | O Dog avisa na barra lateral. **Atualizar** baixa o `.dmg`, troca o app e reabre |
 
-No Windows e no Linux, a checagem é diária. O menu tem **Procurar atualizações agora** e **Procurar atualizações ao abrir**, que liga ou desliga a checagem.
+A checagem é diária. No Windows e no Linux, o menu tem **Procurar atualizações agora** e **Procurar atualizações ao abrir**, que liga ou desliga a checagem. No Mac, use **Dog Browser > Procurar atualizações…** e a opção em Ajustes > Navegação.
 
 ### Como a atualização funciona no Windows
 
@@ -84,6 +84,17 @@ No Windows e no Linux, a checagem é diária. O menu tem **Procurar atualizaçõ
 | 3 | "Atualizar" baixa o instalador da sua arquitetura e confere o tamanho e o SHA-256 que o GitHub publica para o arquivo. Se não bater, nada roda |
 | 4 | O instalador roda em silêncio por cima da versão atual (`/SILENT /RELAUNCH=1`) |
 | 5 | O Dog reabre sozinho, com tudo como estava |
+
+### Como a atualização funciona no Mac
+
+| Etapa | O que acontece |
+|---|---|
+| 1 | A checagem é a mesma do Windows, no último release do GitHub |
+| 2 | "Atualizar" baixa o `.dmg` e confere o tamanho e o SHA-256. Se não bater, nada muda |
+| 3 | O Dog abre o `.dmg`, confere a assinatura do app novo e o põe no lugar do atual |
+| 4 | O Dog reabre sozinho, com tudo como estava |
+
+O Dog precisa poder escrever na pasta onde está. Se ele estiver aberto de dentro do `.dmg`, arraste-o antes para Aplicativos.
 
 Versões anteriores à primeira com atualização automática precisam ser atualizadas à mão uma vez.
 

@@ -39,13 +39,13 @@ O Dog Browser é feito de três apps nativos que usam o mesmo formato de dados. 
 |---|:-:|:-:|:-:|
 | [Sincronização](sincronizacao.md) por pasta | ✓ | ✓ | ✓ |
 | Exportar e importar [.conf](perfis-e-conf.md) | ✓ | ✓ | ✓ |
-| Manter o app ligado a um `.conf` | ✓ | ✗ | ✓ |
-| [Perfis](perfis-e-conf.md) | ✓ | ✗ | ✓ |
+| Manter o app ligado a um `.conf` | ✓ | ✓ | ✓ |
+| [Perfis](perfis-e-conf.md) | ✓ | ✓ com o macOS 14 ou mais novo | ✓ |
 | Importar favoritos de outros navegadores | ✓ | ✓ | ✓ |
 | [Senhas salvas](linux.md#senhas) | ✓ | não testado | ✓ no chaveiro do sistema |
 | Histórico com busca (90 dias) | ✓ | ✓ | ✓ |
 | [Janela anônima](janela-anonima.md) | ✓ | ✓ | ✓ |
-| Lista de downloads | ✓ | ✗ os arquivos vão para a pasta Downloads | ✓ |
+| Lista de downloads | ✓ | ✓ | ✓ |
 | Escolher o buscador | ✓ pelo menu | ✓ pelos Ajustes | ◐ pelo menu, digitando o endereço de busca |
 | Temas e 6 cores de destaque | ✓ | ✓ | ✓ |
 
@@ -53,8 +53,8 @@ O Dog Browser é feito de três apps nativos que usam o mesmo formato de dados. 
 
 | Recurso | Windows | Mac | Linux |
 |---|:-:|:-:|:-:|
-| Aviso de versão nova | ✓ | ✗ | ✓ |
-| Atualizar pelo app | ✓ | ✗ | ◐ abre o `pacman` num terminal para você confirmar |
+| Aviso de versão nova | ✓ | ✓ | ✓ |
+| Atualizar pelo app | ✓ | ✓ | ◐ abre o `pacman` num terminal para você confirmar |
 | [Navegador padrão](instalacao-e-atualizacoes.md#dog-como-navegador-padrão) | ✓ pelo menu do Dog | ✓ pelos Ajustes do Sistema | ✓ pelo menu do Dog |
 | Assinatura de código | ✗ | ✗ | ✗ |
 

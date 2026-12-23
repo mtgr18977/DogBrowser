@@ -22,6 +22,11 @@ struct SmokeTest {
                 exit(ok ? 0 : 1)
             }
             do {
+                if let dmg = LaunchOptions.value(after: "--install-update") {
+                    try await installUpdate(URL(fileURLWithPath: dmg))
+                    finish(true, "update installed")
+                }
+                if LaunchOptions.value(after: "--profile") != nil { finish(true, try await visitAsProfile()) }
                 model.navigate(typed: "example.com")
                 guard let first = model.currentNode, first.kind == .page else { finish(false, "typing did not create a page") }
                 log.append("page \(first.id) created under farejada \(model.currentTrailheadId ?? -1)")
@@ -48,6 +53,9 @@ struct SmokeTest {
                 model.reopenLastClosed()
                 guard model.currentId == child.id else { finish(false, "reopening failed") }
                 try await checkPageTools(log: &log)
+                if let server = LaunchOptions.value(after: "--smoke-server") { try await checkDownloads(server, log: &log) }
+                try await checkConfLink(log: &log)
+                try await checkProfiles(log: &log)
                 // The rows the sidebar shows.
                 log.append("sidebar: " + model.rows.map { String(repeating: "  ", count: $0.depth) + $0.title }.joined(separator: " | "))
                 log.append(try await checkPrivateWindow(normalPage: first.id))
@@ -111,6 +119,130 @@ extension SmokeTest {
         model.close(folder.id)
         model.select(id)
         log.append("drag, emoji and Markdown: ok")
+    }
+}
+
+extension SmokeTest {
+    /// Replaces this very app with the one in the .dmg and opens it, as "Atualizar" does after the download.
+    private func installUpdate(_ dmg: URL) async throws {
+        let app = Bundle.main.bundleURL
+        guard AppInstaller.canReplace(app), let version = LaunchOptions.value(after: "--version").flatMap({ AppVersion($0) }) else {
+            throw Failed(what: "\(app.path) cannot be replaced")
+        }
+        do {
+            try await AppInstaller.install(dmg, version: AppVersion("9.9.9")!, over: app)
+            throw Failed(what: "a .dmg of another version was installed")
+        } catch is UpdateError {}
+        try await AppInstaller.install(dmg, version: version, over: app)
+        AppInstaller.reopenAfterQuit(app, arguments: [])
+    }
+
+    /// Downloads a file from a slow server, pausing in the middle.
+    private func checkDownloads(_ server: String, log: inout [String]) async throws {
+        let downloads = model.downloads
+        model.navigate(typed: server + "/dog-ci.bin")
+        try await waitFor(seconds: 20, "the download to start") { (downloads.items.first?.receivedBytes ?? 0) > 500_000 }
+        let id = downloads.items[0].id
+        downloads.pause(id)
+        try await waitFor(seconds: 10, "the download to pause") { downloads.canResume(id) }
+        log.append("paused at \(downloads.items[0].receivedBytes) of \(downloads.items[0].totalBytes)")
+        downloads.resume(id)
+        try await waitFor(seconds: 30, "the download to finish") { !downloads.items[0].state.isActive }
+        let item = downloads.items[0]
+        guard item.state == .completed, item.totalBytes == 6_291_456 else { throw Failed(what: "download: \(item)") }
+        let data = try Data(contentsOf: URL(fileURLWithPath: item.path))
+        guard data.indices.allSatisfy({ data[$0] == UInt8(($0 % 262_144) * 7 % 251) }) else { throw Failed(what: "the resumed file is damaged") }
+        let quarantine = try URL(fileURLWithPath: item.path).resourceValues(forKeys: [.quarantinePropertiesKey]).quarantineProperties
+        guard quarantine != nil else { throw Failed(what: "the file is not marked as downloaded") }
+
+        downloads.panelVisible = false
+        downloads.retry(id)
+        try await waitFor(seconds: 20, "the second download to start") { downloads.items.first.map { $0.id != id && $0.receivedBytes > 0 } ?? false }
+        let second = downloads.items[0]
+        guard second.path != item.path else { throw Failed(what: "the second download overwrote the first") }
+        downloads.cancel(second.id)
+        try await waitFor(seconds: 10, "the cancelled part to be deleted") { !FileManager.default.fileExists(atPath: second.path) }
+        downloads.clearFinished()
+        guard downloads.items.isEmpty, FileManager.default.fileExists(atPath: item.path) else { throw Failed(what: "clearing the list") }
+        downloads.panelVisible = false
+        log.append("downloads: ok (pause, resume, cancel)")
+    }
+}
+
+extension SmokeTest {
+    /// The linked .conf changes with the settings, and the settings with it.
+    private func checkConfLink(log: inout [String]) async throws {
+        let file = model.dataDir.appendingPathComponent("conf/dog.conf")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        _ = try model.conf.link(to: file)
+        func text() -> String { (try? String(contentsOf: file, encoding: .utf8)) ?? "" }
+        var look = model.appearance
+        look.accentId = "floresta"
+        model.setAppearance(look)
+        try await waitFor(seconds: 10, "the .conf to be written") { text().contains("destaque = floresta") }
+        try await Task.sleep(nanoseconds: 1_000_000_000)
+        try text().replacingOccurrences(of: "destaque = floresta", with: "destaque = oceano").write(to: file, atomically: true, encoding: .utf8)
+        try await waitFor(seconds: 10, "the .conf to be read") { model.appearance.accentId == "oceano" }
+        model.conf.unlink()
+        look.accentId = "caramelo"
+        model.setAppearance(look)
+        try await Task.sleep(nanoseconds: 1_500_000_000)
+        guard text().contains("destaque = oceano") else { throw Failed(what: "an unlinked .conf was written") }
+        log.append("linked .conf: ok")
+    }
+
+    private static let mark = "perfil=pessoal"
+
+    /// Opens another profile in its own process, which reports what it sees, and deletes it.
+    private func checkProfiles(log: inout [String]) async throws {
+        guard ProcessInfo.processInfo.isOperatingSystemAtLeast(.init(majorVersion: 14, minorVersion: 0, patchVersion: 0)) else { return }
+        guard let wv = model.pages.shownView else { throw Failed(what: "no page to write a cookie") }
+        _ = try await wv.evaluateJavaScript("document.cookie = '\(Self.mark);max-age=9999;path=/'; true")
+        let address = "https://" + (wv.url?.host ?? "example.com") + "/"
+
+        let work = try model.profiles.create(name: "Trabalho", emoji: "💼")
+        let folder = model.profiles.registry.directory(of: work)
+        let report = output + ".perfil"
+        let before = model.trails.count
+        model.profiles.open(work, extra: ["--smoke-test", report, "--visit", address])
+        try await waitFor(seconds: 60, "the profile's folder") { FileManager.default.fileExists(atPath: folder.appendingPathComponent("dog.db").path) }
+        do {
+            try await model.profiles.delete(work)
+            throw Failed(what: "an open profile was deleted")
+        } catch is UpdateError {}
+        try await waitFor(seconds: 90, "the profile's report") { FileManager.default.fileExists(atPath: report) }
+        let text = try String(contentsOfFile: report, encoding: .utf8)
+        log.append("profile window: " + text.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard text.hasPrefix("ok ") else { throw Failed(what: "the profile window") }
+        try await waitFor(seconds: 20, "the link forwarded by the profile") { model.trails.count == before + 1 && model.pageUrl.contains("de-outro-app") }
+
+        var failure: Error?
+        for _ in 0..<20 { // its process may still be closing
+            do {
+                try await model.profiles.delete(work)
+                failure = nil
+                break
+            } catch {
+                failure = error
+                try await Task.sleep(nanoseconds: 500_000_000)
+            }
+        }
+        if let failure { throw failure }
+        guard !FileManager.default.fileExists(atPath: folder.path), model.profiles.all.count == 1 else { throw Failed(what: "the profile is still there") }
+        log.append("profiles: ok (own process and cookies, links go to the default one, deleted)")
+    }
+
+    /// Runs in the other profile's process: its tree is empty, it does not see the first one's cookie, and it hands links on.
+    private func visitAsProfile() async throws -> String {
+        guard !model.profiles.current.isDefault, model.trails.openPagesInTreeOrder().isEmpty else { throw Failed(what: "the profile is not a clean one") }
+        model.navigate(typed: LaunchOptions.value(after: "--visit") ?? "")
+        guard let page = model.currentNode, let wv = model.pages.liveViews[page.id] else { throw Failed(what: "no page") }
+        try await waitFor(seconds: 45, "the page in the profile") { !wv.isLoading && wv.url != nil }
+        let cookies = try await wv.evaluateJavaScript("document.cookie + ';mine=1'") as? String ?? "?"
+        guard !cookies.contains(Self.mark), cookies.contains("mine=1") else { throw Failed(what: "cookies of the profile: \(cookies)") }
+        model.profiles.openFromAnotherApp(URL(string: "https://example.com/?de-outro-app")!, in: model)
+        try await Task.sleep(nanoseconds: 1_000_000_000)
+        return "\(model.profiles.windowTitle), own cookies"
     }
 }
 

@@ -19,6 +19,7 @@ struct TreeRow: Identifiable, Equatable {
 /// The app's state and every user action. Everything runs on the main thread, like on Windows.
 @MainActor
 final class BrowserModel: ObservableObject {
+    let profiles: ProfileController
     let dataDir: URL
     /// The window this private one was opened from; nil in the normal window.
     private let source: BrowserModel?
@@ -31,8 +32,11 @@ final class BrowserModel: ObservableObject {
     lazy var pages = PageController(model: self)
     lazy var adblock: Adblocker = Adblocker(model: self, following: source?.adblock)
     /// Cookies, logins and cache. A private window has its own, only in memory.
-    lazy var websiteData: WKWebsiteDataStore = isPrivate ? .nonPersistent() : .default()
+    lazy var websiteData: WKWebsiteDataStore = isPrivate ? .nonPersistent() : profiles.websiteData
     lazy var sync = SyncController(model: self)
+    lazy var conf = ConfController(model: self)
+    lazy var downloads = DownloadController(model: self)
+    lazy var updates = UpdateController(model: self)
 
     @Published private(set) var rows: [TreeRow] = []
     @Published var currentId: Int64?
@@ -68,17 +72,18 @@ final class BrowserModel: ObservableObject {
     private var saveStateWork: DispatchWorkItem?
     private var toastWork: DispatchWorkItem?
 
-    convenience init(dataDir: URL) throws {
-        self.init(dataDir: dataDir, db: try SqliteStore(path: dataDir.appendingPathComponent("dog.db").path), source: nil)
+    convenience init(profiles: ProfileController) throws {
+        self.init(profiles: profiles, db: try SqliteStore(path: profiles.directory.appendingPathComponent("dog.db").path), source: nil)
     }
 
     /// A private window: the settings of `source`, and everything else empty and only in memory.
     convenience init(privateFrom source: BrowserModel) {
-        self.init(dataDir: source.dataDir, db: .privateCopy(of: source.db), source: source)
+        self.init(profiles: source.profiles, db: .privateCopy(of: source.db), source: source)
     }
 
-    private init(dataDir: URL, db: SqliteStore, source: BrowserModel?) {
-        self.dataDir = dataDir
+    private init(profiles: ProfileController, db: SqliteStore, source: BrowserModel?) {
+        self.profiles = profiles
+        dataDir = profiles.directory
         self.db = db
         self.source = source
         trails = TrailStore(repo: db)
@@ -106,7 +111,11 @@ final class BrowserModel: ObservableObject {
             currentId = trails.ensureTrailhead().id
         }
 
-        sites.onChange = { [weak self] rule in self?.db.saveSiteRule(rule) }
+        sites.onChange = { [weak self] rule in
+            self?.db.saveSiteRule(rule)
+            self?.conf.scheduleWrite()
+        }
+        db.settingWritten = { [weak self] key in self?.conf.settingChanged(key) }
         trails.onChange { [weak self] change in self?.treeChanged(change) }
         trails.onReload { [weak self] in self?.treeReloaded() }
         rebuildRows()
@@ -122,15 +131,21 @@ final class BrowserModel: ObservableObject {
     func start() {
         guard !started else { return }
         started = true
+        if !isPrivate {
+            profiles.start(self)
+            conf.start()
+        }
         applyAppearance()
         adblock.start()
         sync.start()
+        if !LaunchOptions.isCI && !isPrivate { updates.checkIfDue() }
         if let cur = currentId { select(cur) }
     }
 
     /// The private window closed: its pages stop, and what they stored goes away.
     func endPrivateWindow() {
         guard isPrivate else { return }
+        downloads.cancelAll()
         pages.closeAll()
         websiteData.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) {}
     }
@@ -454,23 +469,6 @@ final class BrowserModel: ObservableObject {
     }
 
     var systemIsDark: Bool { NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua }
-
-    // MARK: .conf
-
-    func exportConf(to url: URL) throws {
-        let text = DogConfig.export(getSetting: db.getSetting, userRules: sites.userRules, profileName: Host.current().localizedName)
-        try text.write(to: url, atomically: true, encoding: .utf8)
-    }
-
-    func importConf(from url: URL) throws -> [String] {
-        let data = DogConfig.parse(try String(contentsOf: url, encoding: .utf8))
-        for (k, v) in data.settings { db.setSetting(k, v) }
-        for r in data.sites { sites.set(r) }
-        pages.siteRulesChanged()
-        settingsChangedOutside()
-        sync.schedulePush()
-        return data.warnings
-    }
 
     // MARK: feedback
 

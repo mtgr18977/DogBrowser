@@ -346,6 +346,39 @@ public final class SqliteStore: TrailRepository {
 
     public func clearHistory() { run("DELETE FROM history", []) }
 
+    // MARK: downloads (local only)
+
+    public func addDownload(url: String, path: String, totalBytes: Int64, at: Stamp = .now()) -> DownloadRecord {
+        run("INSERT INTO downloads (url, path, total_bytes, state, started_at) VALUES (?1, ?2, ?3, 0, ?4)", [url, path, totalBytes, at.iso])
+        return DownloadRecord(id: sqlite3_last_insert_rowid(db), url: url, path: path, totalBytes: totalBytes, receivedBytes: 0, state: .inProgress)
+    }
+
+    public func updateDownload(_ d: DownloadRecord) {
+        run("UPDATE downloads SET path = ?2, received_bytes = ?3, total_bytes = ?4, state = ?5, error = ?6 WHERE id = ?1",
+            [d.id, d.path, d.receivedBytes, d.totalBytes, d.state.rawValue, d.error])
+    }
+
+    /// Newest first.
+    public func loadDownloads(limit: Int = 200) -> [DownloadRecord] {
+        var list: [DownloadRecord] = []
+        query("SELECT id, url, path, total_bytes, received_bytes, state, error FROM downloads ORDER BY id DESC LIMIT ?1", [limit]) { r in
+            list.append(DownloadRecord(id: r.int(0), url: r.text(1) ?? "", path: r.text(2) ?? "", totalBytes: r.int(3), receivedBytes: r.int(4),
+                                       state: DownloadState(rawValue: Int(r.int(5))) ?? .interrupted, error: r.text(6)))
+        }
+        return list
+    }
+
+    /// Takes one entry off the list. The file stays where it is.
+    public func deleteDownload(_ id: Int64) { run("DELETE FROM downloads WHERE id = ?1", [id]) }
+
+    /// Takes everything that is not downloading off the list. The files stay where they are.
+    public func clearFinishedDownloads() { run("DELETE FROM downloads WHERE state NOT IN (0, 1)", []) }
+
+    /// At start: what was downloading when Dog closed did not finish.
+    public func interruptUnfinishedDownloads() {
+        run("UPDATE downloads SET state = 3, error = COALESCE(error, 'O Dog foi fechado durante o download.') WHERE state IN (0, 1)", [])
+    }
+
     // MARK: plumbing
 
     final class Row {

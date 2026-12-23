@@ -272,13 +272,14 @@ jobs:
         working-directory: mac
         run: |
           out="$RUNNER_TEMP/smoke.txt"
-          "dist/Dog Browser.app/Contents/MacOS/DogBrowser" --smoke-test "$out" &
+          python3 scripts/ci-download-server.py 8765 2>/dev/null &
+          "dist/Dog Browser.app/Contents/MacOS/DogBrowser" --smoke-test "$out" --smoke-server http://127.0.0.1:8765 &
           pid=$!
-          for i in $(seq 1 150); do
+          for i in $(seq 1 300); do
             kill -0 $pid 2>/dev/null || break
             sleep 1
           done
-          if kill -0 $pid 2>/dev/null; then kill $pid; echo "The app did not finish the smoke test in 150 s"; exit 1; fi
+          if kill -0 $pid 2>/dev/null; then kill $pid; echo "The app did not finish the smoke test in 5 minutes"; exit 1; fi
           test -f "$out" || { echo "The app exited without writing a result"; exit 1; }
           cat "$out"
           printf '### macOS smoke test\n```\n%s\n```\n' "$(cat "$out")" >> "$GITHUB_STEP_SUMMARY"
@@ -291,6 +292,25 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
         run: scripts/make-dmg.sh "0.1.${{ github.run_number }}"
+      - name: Self-update (an old copy of the app installs the .dmg over itself and reopens)
+        working-directory: mac
+        run: |
+          app="$RUNNER_TEMP/old/Dog Browser.app"
+          mkdir -p "$RUNNER_TEMP/old"
+          cp -R "dist/Dog Browser.app" "$app"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 0.0.1" "$app/Contents/Info.plist"
+          codesign --force --sign - --entitlements Resources/DogBrowser.entitlements "$app"
+          out="$RUNNER_TEMP/update.txt"
+          "$app/Contents/MacOS/DogBrowser" --smoke-test "$out" --install-update "$PWD/$(ls dist/*.dmg)" --version "0.1.${{ github.run_number }}" &
+          pid=$!
+          for i in $(seq 1 90); do kill -0 $pid 2>/dev/null || break; sleep 1; done
+          kill $pid 2>/dev/null || true
+          cat "$out"
+          head -c 2 "$out" | grep -q ok
+          test "$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Contents/Info.plist")" = "0.1.${{ github.run_number }}"
+          sleep 5
+          pgrep -f "$app/Contents/MacOS/DogBrowser" || { echo "The new version did not open"; exit 1; }
+          pkill -f "$app/Contents/MacOS/DogBrowser"
       - uses: actions/upload-artifact@v4
         with:
           name: DogBrowser-macOS

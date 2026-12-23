@@ -166,6 +166,7 @@ struct BrowserToolbar: ToolbarContent {
                 : "Modo de leitura (⇧⌘R). Esta página não parece um artigo, mas dá para tentar.")
             .disabled(!UrlSafety.isWeb(model.pageUrl))
             SiteMenu()
+            DownloadsButton(downloads: model.downloads)
         }
     }
 }

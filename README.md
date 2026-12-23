@@ -18,7 +18,7 @@ Um navegador sem abas para Windows, macOS e Linux. Tudo o que você abre fica nu
 | [Modo de leitura](docs/modo-de-leitura.md) | `F9` mostra só o texto do artigo, com tema, fonte, tamanho e largura ajustáveis (Windows e Linux) |
 | [Temas](docs/temas.md) | Claro, escuro ou igual ao sistema, com 6 cores de destaque |
 | [Sincronização](docs/sincronizacao.md) | As mesmas farejadas em vários computadores, por uma pasta do Google Drive, Dropbox ou Syncthing. Sem conta e sem servidor do Dog |
-| [Perfis](docs/perfis-e-conf.md) | Trabalho e casa separados, cada um com os seus logins e na sua janela (Windows e Linux) |
+| [Perfis](docs/perfis-e-conf.md) | Trabalho e casa separados, cada um com os seus logins e na sua janela |
 | [Arquivo .conf](docs/perfis-e-conf.md#arquivo-de-configurações-conf) | Todas as configurações num arquivo de texto em português |
 | [Janela anônima](docs/janela-anonima.md) | Esquece tudo ao fechar |
 | [Privacidade](docs/privacidade.md) | Nenhuma telemetria |
@@ -48,7 +48,7 @@ O Dog procura versão nova uma vez por dia e se atualiza quando você clica em *
 2. Abra o app. O macOS vai dizer que não pode verificá-lo, porque ele ainda não tem assinatura da Apple.
 3. Vá em **Ajustes do Sistema > Privacidade e Segurança**, role até o fim e clique em **Abrir Mesmo Assim**.
 
-No Mac a atualização é manual: baixe o `.dmg` novo. Veja [Dog Browser no Mac](docs/macos.md).
+As versões seguintes chegam pelo próprio Dog, sem repetir o passo 3. Veja [Dog Browser no Mac](docs/macos.md).
 
 ### Linux (Arch e Omarchy)
 

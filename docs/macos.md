@@ -8,7 +8,7 @@ O Dog Browser para Mac é um app nativo, escrito em Swift com SwiftUI, que usa o
 
 1. Baixe o `DogBrowser-…-macOS.dmg` do [último release](https://github.com/mtgr18977/DogBrowser/releases/latest).
 2. Abra o `.dmg` e arraste o Dog Browser para a pasta Aplicativos.
-3. Na primeira vez, se o macOS disser que não pode verificar o app, abra **Ajustes do Sistema > Privacidade e Segurança**, role até o fim e clique em **Abrir Mesmo Assim**. Só é preciso fazer isso uma vez por versão.
+3. Na primeira vez, se o macOS disser que não pode verificar o app, abra **Ajustes do Sistema > Privacidade e Segurança**, role até o fim e clique em **Abrir Mesmo Assim**. As atualizações feitas pelo próprio Dog não pedem isso de novo.
 
 O passo 3 existe porque o app ainda não tem assinatura de uma conta Apple Developer (US$ 99 por ano). Quando houver uma, o CI passa a assinar e notarizar sozinho, e o aviso some (veja [Assinatura](#assinatura)).
 
@@ -35,12 +35,16 @@ Um mesmo perfil pode ser usado nos dois sistemas: ligue a sincronização no Win
 | Bloqueador | adblock-rust, com scriptlets do uBlock Origin | regras de content blocker do WebKit, geradas do EasyList e do EasyPrivacy |
 | Anúncios dentro dos vídeos do YouTube | bloqueados (scriptlets) | ainda passam: o content blocker do WebKit não roda scripts |
 | Fundo translúcido | Mica | a barra lateral do macOS, sempre translúcida |
-| Atualização automática | sim | ainda não: baixe o `.dmg` novo |
-| Perfis | sim | ainda não |
-| Painel de downloads | sim | ainda não; os arquivos vão para a pasta Downloads |
+| Perfis | sim | sim, com o macOS 14 Sonoma ou mais novo |
+| Painel de downloads | `Ctrl+J` | `⌥⌘L`, como no Safari |
 | Modo de leitura | `F9` | `⇧⌘R`, como no Safari |
-| Ligar o app a um `.conf` | sim | não; exporte e importe em Ajustes > Arquivo .conf |
 | Dados | `%LOCALAPPDATA%\DogBrowser` | `~/Library/Application Support/DogBrowser` |
+
+## Perfis
+
+O menu **Perfil** abre, cria, renomeia e apaga [perfis](perfis-e-conf.md#perfis). Cada um roda num processo próprio, então o Dock mostra um ícone do Dog para cada perfil aberto. O nome do perfil aparece no alto da barra lateral.
+
+Se só um perfil que não é o padrão estiver aberto, clicar no Dog em Aplicativos traz a janela dele. Para abrir o padrão, use o menu **Perfil**.
 
 ## Atalhos
 
