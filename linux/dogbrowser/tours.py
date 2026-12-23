@@ -68,7 +68,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             body = (
                 f"<!doctype html><html lang=pt-BR><title>{title}</title><style>{_CSS}</style>"
                 "<script>window.seenAtStart=String(window.dogScriptlet)</script>"
-                '<script src="/ads/track.js"></script><script src="/swap/lib.js"></script><script src="/ok.js"></script>'
+                '<script src="/ads/track.js"></script><script crossorigin="anonymous" src="/swap/lib.js"></script><script src="/ok.js"></script>'
                 f'<small>Padaria do bairro</small><h1>{title}</h1><p class="lead">Um guia sem pressa: do levain ao forno.</p>'
                 f'<div class="banner-ad">ANÚNCIO</div><div class="sponsored-box">PATROCINADO</div><div class="fig"></div>'
                 f"<article><p>{_TEXT * 3}</p><p>{_TEXT * 3}</p><p>{_TEXT * 4}</p></article><p>{extra}</p>"

@@ -38,7 +38,5 @@
     <EmbeddedResource Include="MainWindow.xaml" LogicalName="DogBrowser.MainWindow.xaml" />
     <!-- Built by tools/build-scriptlets.mjs in CI; optional for local builds. -->
     <Content Include="..\..\build\scriptlets.json" Link="scriptlets.json" Condition="Exists('..\..\build\scriptlets.json')" CopyToOutputDirectory="PreserveNewest" />
-    <!-- Brave's resources, downloaded by CI at the version fixed in build.yml; optional for local builds. -->
-    <Content Include="..\..\build\resources.json" Link="resources.json" Condition="Exists('..\..\build\resources.json')" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
