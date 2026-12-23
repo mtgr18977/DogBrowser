@@ -94,6 +94,9 @@ git clone --depth 1 --branch 1.77.4 https://github.com/gorhill/uBlock.git /tmp/u
 mkdir -p build
 node tools/build-scriptlets.mjs /tmp/ublock/src/js/resources/scriptlets.js build/scriptlets.json
 
+# recursos da Brave (a versão fica em BRAVE_RESOURCES_COMMIT, no build.yml)
+curl -fsSL -o build/resources.json https://raw.githubusercontent.com/brave/adblock-resources/f86113be156df2728634820d8b53fbda6d7da84f/dist/resources.json
+
 linux/scripts/build-package.sh 0.1.0 --syncdeps    # linux/dist/DogBrowser-linux-x86_64.pkg.tar.zst
 ```
 

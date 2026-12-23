@@ -35,12 +35,8 @@ public static class FilterLists
         "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/quick-fixes.txt",
         "GPLv3, uBlock Origin contributors", Trusted: true);
 
-    /// <summary>Scriptlet and redirect bodies in adblock-rust's format, maintained by Brave.</summary>
-    public static readonly FilterListSource Resources = new(
-        "resources.json", "Brave adblock resources",
-        "https://raw.githubusercontent.com/brave/adblock-resources/master/dist/resources.json",
-        null,
-        "MPL-2.0 / GPLv3, Brave Software and uBlock Origin contributors");
+    /// <summary>For the About page: resources shipped with the app, at the version fixed in the build.</summary>
+    public const string ResourcesCredit = "Brave adblock resources: MPL-2.0 / GPLv3, Brave Software and uBlock Origin contributors";
 
     /// <summary>For the About page: scriptlets built from uBlock Origin's sources at build time.</summary>
     public const string ScriptletsCredit = "uBlock Origin scriptlets: GPLv3, Raymond Hill e contribuidores do uBlock Origin";

@@ -76,6 +76,20 @@ internal static class ScreenshotTour
                     window.HideAppearance();
                 await Task.Delay(TimeSpan.FromMilliseconds(500));
             }
+
+            s.Theme.Update(s.Theme.Settings with { Theme = ThemeMode.Light, AccentId = "caramelo" });
+            foreach (var (file, show) in new (string, Func<Task<Microsoft.UI.Xaml.Controls.MenuFlyout>>)[]
+                     {
+                         ("7-menu-buscador", window.ShowSearchMenuAsync),
+                         ("8-menu-janelas-novas", window.ShowSiteMenuAsync),
+                     })
+            {
+                var menu = await show();
+                await Task.Delay(TimeSpan.FromSeconds(1.5));
+                await WindowCapture.SaveAsync(window.Hwnd, Path.Combine(outDir, file));
+                menu.Hide();
+                await Task.Delay(TimeSpan.FromMilliseconds(500));
+            }
         }
         catch (Exception e)
         {
