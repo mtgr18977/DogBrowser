@@ -23,7 +23,7 @@ final class DownloadsAndUpdatesTests: XCTestCase {
         XCTAssertTrue(db.loadDownloads().isEmpty)
     }
 
-    static let release = """
+    static let releaseJson = """
     {"tag_name":"v0.1.80","html_url":"https://github.com/mtgr18977/DogBrowser/releases/tag/v0.1.80","draft":false,"prerelease":false,"assets":[
       {"name":"DogBrowser-Setup-0.1.80-x64.exe","size":9,"browser_download_url":"https://github.com/mtgr18977/DogBrowser/releases/download/v0.1.80/DogBrowser-Setup-0.1.80-x64.exe"},
       {"name":"DogBrowser-0.1.80-macOS.dmg","size":100,"digest":"sha256:CD00e292c5970d3c5e2f0ffa5171e555bc46bfc4faddfb4a418b6840b86e79a3",
@@ -35,20 +35,20 @@ final class DownloadsAndUpdatesTests: XCTestCase {
     }
 
     func testFindsANewerDmg() throws {
-        let update = try XCTUnwrap(parse(Self.release))
+        let update = try XCTUnwrap(parse(Self.releaseJson))
         XCTAssertEqual(update.version.description, "0.1.80")
         XCTAssertEqual(update.dmgUrl.lastPathComponent, "DogBrowser-0.1.80-macOS.dmg")
         XCTAssertEqual(update.sha256, "cd00e292c5970d3c5e2f0ffa5171e555bc46bfc4faddfb4a418b6840b86e79a3")
-        XCTAssertNotNil(parse(Self.release, current: "0.1.9"), "versions compare as numbers")
+        XCTAssertNotNil(parse(Self.releaseJson, current: "0.1.9"), "versions compare as numbers")
     }
 
     func testWhatIsNotAnUpdate() {
-        XCTAssertNil(parse(Self.release, current: "0.1.80"))
-        XCTAssertNil(parse(Self.release, current: "0.2"))
-        XCTAssertNil(parse(Self.release.replacingOccurrences(of: "\"prerelease\":false", with: "\"prerelease\":true")))
-        XCTAssertNil(parse(Self.release.replacingOccurrences(of: "https://github.com/mtgr18977/DogBrowser/releases/download", with: "https://evil.example")))
+        XCTAssertNil(parse(Self.releaseJson, current: "0.1.80"))
+        XCTAssertNil(parse(Self.releaseJson, current: "0.2"))
+        XCTAssertNil(parse(Self.releaseJson.replacingOccurrences(of: "\"prerelease\":false", with: "\"prerelease\":true")))
+        XCTAssertNil(parse(Self.releaseJson.replacingOccurrences(of: "https://github.com/mtgr18977/DogBrowser/releases/download", with: "https://evil.example")))
         XCTAssertNil(parse("{\"message\":\"rate limit\"}"))
-        XCTAssertNil(parse(Self.release.replacingOccurrences(of: "sha256:", with: "md5:"))?.sha256)
+        XCTAssertNil(parse(Self.releaseJson.replacingOccurrences(of: "sha256:", with: "md5:"))?.sha256)
         XCTAssertNil(AppVersion("v1.2.3-beta"))
         XCTAssertNil(AppVersion("build-12"))
     }

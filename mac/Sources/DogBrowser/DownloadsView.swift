@@ -1,5 +1,6 @@
 import DogCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The toolbar button: a ring fills up while something downloads. It opens the list (⌥⌘L).
 struct DownloadsButton: View {
@@ -64,7 +65,7 @@ private struct DownloadRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(nsImage: NSWorkspace.shared.icon(for: .init(filenameExtension: (item.path as NSString).pathExtension) ?? .data))
+            Image(nsImage: NSWorkspace.shared.icon(for: UTType(filenameExtension: (item.path as NSString).pathExtension) ?? .data))
                 .resizable().frame(width: 30, height: 30)
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.fileName).lineLimit(1).truncationMode(.middle)

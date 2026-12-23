@@ -7,7 +7,7 @@ import DogCore
 final class ConfController: ObservableObject {
     unowned let model: BrowserModel
     @Published private(set) var file: URL?
-    private lazy var link = ConfLink(db: model.db, sites: model.sites)
+    private lazy var confLink = ConfLink(db: model.db, sites: model.sites)
     private var writeWork: DispatchWorkItem?
     private var readWork: DispatchWorkItem?
     private var watcher: DispatchSourceFileSystemObject?
@@ -18,7 +18,7 @@ final class ConfController: ObservableObject {
     private var profileName: String { model.profiles.current.name }
 
     func start() {
-        file = link.file
+        file = confLink.file
         watch()
         readIfChanged()
         activation = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
@@ -28,7 +28,7 @@ final class ConfController: ObservableObject {
 
     /// Loads the file if it exists, or creates it. Returns the lines it did not understand.
     func link(to file: URL) throws -> [String] {
-        let warnings = try link.link(file, profileName: profileName)
+        let warnings = try confLink.link(file, profileName: profileName)
         self.file = file
         watch()
         applied()
@@ -38,26 +38,26 @@ final class ConfController: ObservableObject {
     func unlink() {
         writeWork?.cancel()
         writeWork = nil
-        link.unlink()
+        confLink.unlink()
         file = nil
         watch()
     }
 
     func importFile(_ file: URL) throws -> [String] {
-        let warnings = try link.apply(file)
+        let warnings = try confLink.apply(file)
         applied()
         if self.file != nil { scheduleWrite() }
         return warnings
     }
 
-    func export(to file: URL) throws { try link.export(to: file, profileName: profileName) }
+    func export(to file: URL) throws { try confLink.export(to: file, profileName: profileName) }
 
     func settingChanged(_ key: String) {
         if DogConfig.settingKeys.contains(key) { scheduleWrite() }
     }
 
     func scheduleWrite() {
-        guard file != nil, !link.isApplying else { return }
+        guard file != nil, !confLink.isApplying else { return }
         writeWork?.cancel()
         let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.flush() } }
         writeWork = work
@@ -70,7 +70,7 @@ final class ConfController: ObservableObject {
         work.cancel()
         writeWork = nil
         do {
-            try link.write(profileName: profileName)
+            try confLink.write(profileName: profileName)
         } catch {
             model.showToast("Não deu para gravar o .conf: \(error.localizedDescription)")
         }
@@ -79,7 +79,7 @@ final class ConfController: ObservableObject {
     private func readIfChanged() {
         guard file != nil, writeWork == nil else { return }
         do {
-            guard let warnings = try link.loadIfChanged() else { return }
+            guard let warnings = try confLink.loadIfChanged() else { return }
             applied()
             if let first = warnings.first { model.showToast("No .conf: \(first)") }
         } catch {
