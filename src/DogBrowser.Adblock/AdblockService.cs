@@ -98,7 +98,8 @@ public sealed class AdblockService : IDisposable
             }
             if (texts.Count + trusted.Count == 0)
                 throw new InvalidOperationException("No filter list could be downloaded and none is cached.");
-            await DownloadOrCachedAsync(FilterLists.Resources, ct).ConfigureAwait(false);
+            // Older versions downloaded this file every day. It now ships with the app.
+            File.Delete(Path.Combine(_cacheDir, ResourcesFile));
 
             var engine = await Task.Run(() =>
             {
@@ -151,6 +152,12 @@ public sealed class AdblockService : IDisposable
     /// </summary>
     public const string ScriptletsFile = "scriptlets.json";
 
+    /// <summary>
+    /// File name of Brave's resources. They can run inside pages, so they come only from
+    /// the app folder, at the version fixed in the build, and never from a download.
+    /// </summary>
+    public const string ResourcesFile = "resources.json";
+
     /// <summary>Folder with files shipped with the app; defaults to the app folder.</summary>
     public string BundledDir { get; init; } = AppContext.BaseDirectory;
 
@@ -160,7 +167,7 @@ public sealed class AdblockService : IDisposable
         if (!File.Exists(scriptlets))
             scriptlets = Path.Combine(BundledDir, ScriptletsFile);
         // adblock-rust replaces resources on each call, so merge the JSON arrays first.
-        var parts = new[] { Path.Combine(_cacheDir, FilterLists.Resources.Id), scriptlets }
+        var parts = new[] { Path.Combine(BundledDir, ResourcesFile), scriptlets }
             .Where(File.Exists)
             .Select(f => File.ReadAllText(f).Trim())
             .Where(t => t.StartsWith('[') && t.EndsWith(']') && t.Length > 2)
@@ -174,7 +181,7 @@ public sealed class AdblockService : IDisposable
 
     private async Task<string?> DownloadOrCachedAsync(FilterListSource list, CancellationToken ct)
     {
-        var cachePath = Path.Combine(_cacheDir, list.Id.EndsWith(".json") ? list.Id : list.Id + ".txt");
+        var cachePath = Path.Combine(_cacheDir, list.Id + ".txt");
         foreach (var url in new[] { list.Url, list.FallbackUrl })
         {
             if (url is null)

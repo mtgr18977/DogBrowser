@@ -942,12 +942,28 @@ public sealed partial class MainWindow : Window, IPageHost
         SaveWindowStateSoon();
     }
 
+    /// <summary>The same names as on the Mac and on Linux.</summary>
+    private static readonly (PopupPolicy Policy, string Name)[] PopupPolicies =
+    [
+        (PopupPolicy.Auto, "Automático"),
+        (PopupPolicy.AlwaysPage, "Sempre como página"),
+        (PopupPolicy.AlwaysPopup, "Sempre como janela"),
+    ];
+
     private void TreeItem_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
     {
         if (sender is not FrameworkElement { DataContext: TrailNodeViewModel vm } || _s.Trails.Get(vm.Id) is not { } node)
             return;
         args.Handled = true;
+        var menu = BuildNodeMenu(node);
+        if (args.TryGetPosition(sender, out var point))
+            menu.ShowAt(sender, point);
+        else
+            menu.ShowAt((FrameworkElement)sender);
+    }
 
+    private MenuFlyout BuildNodeMenu(TrailNode node)
+    {
         var menu = new MenuFlyout();
         MenuFlyoutItem Item(string text, Action action, string? glyph = null)
         {
@@ -984,6 +1000,11 @@ public sealed partial class MainWindow : Window, IPageHost
                     _pages.GetValueOrDefault(node.Id)?.Reload();
                 };
                 menu.Items.Add(paused);
+                var windows = new MenuFlyoutSubItem { Text = $"Janelas novas em {host}" };
+                foreach (var (policy, name) in PopupPolicies)
+                    AddChoice(windows, name, rule.PopupPolicy == policy,
+                        () => _s.Sites.Set(rule with { Domain = string.IsNullOrEmpty(rule.Domain) ? host : rule.Domain, PopupPolicy = policy }));
+                menu.Items.Add(windows);
             }
             menu.Items.Add(new MenuFlyoutSeparator());
         }
@@ -998,11 +1019,7 @@ public sealed partial class MainWindow : Window, IPageHost
         }, "");
         menu.Items.Add(new MenuFlyoutSeparator());
         Item(node.Kind == NodeKind.Page ? "Fechar página e as de baixo (Del)" : "Fechar farejada (Del)", () => CloseNode(node.Id), "");
-
-        if (args.TryGetPosition(sender, out var point))
-            menu.ShowAt(sender, point);
-        else
-            menu.ShowAt((FrameworkElement)sender);
+        return menu;
     }
 
     private void NewTrailhead_Click(object sender, RoutedEventArgs e) => RunCommand("new-trailhead");
@@ -1125,8 +1142,9 @@ public sealed partial class MainWindow : Window, IPageHost
             "Bloqueador: adblock-rust (Brave Software, MPL-2.0).",
             "",
             "Listas de filtros:",
-            string.Join("\n", DogBrowser.Adblock.FilterLists.Default.Append(DogBrowser.Adblock.FilterLists.Resources)
+            string.Join("\n", DogBrowser.Adblock.FilterLists.Default
                 .Select(l => $"• {l.Name}: {l.License}")),
+            $"• {DogBrowser.Adblock.FilterLists.ResourcesCredit}",
             $"• {DogBrowser.Adblock.FilterLists.ScriptletsCredit}",
             "",
             "Atalhos: Ctrl+L endereço · Ctrl+W fechar · Ctrl+Shift+T reabrir · Ctrl+Shift+N nova farejada",
@@ -1779,6 +1797,7 @@ public sealed partial class MainWindow : Window, IPageHost
 
     private void MainMenu_Opening(object sender, object e)
     {
+        BuildSearchMenu();
         DefaultBrowserItem.Text = IsDefaultBrowser() ? "O Dog é o navegador padrão ✓" : "Tornar o Dog o navegador padrão…";
         ProfilesMenu.Text = $"Perfil: {_s.Profile.DisplayName}";
         ProfilesMenu.Items.Clear();
@@ -1821,6 +1840,37 @@ public sealed partial class MainWindow : Window, IPageHost
         LinkConfItem.Text = linked is null ? "Ligar este perfil a um .conf…" : $"Ligado a {Path.GetFileName(linked)}: trocar…";
         LinkConfItem.IsEnabled = _s.Profiles is not null;
         UnlinkConfItem.Visibility = linked is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void BuildSearchMenu()
+    {
+        var current = SearchEngines.Find(_s.SearchTemplate);
+        SearchMenu.Text = $"Buscador: {current?.Name ?? SiteDisplay.Host(_s.SearchTemplate)}";
+        SearchMenu.Items.Clear();
+        foreach (var engine in SearchEngines.All)
+            AddChoice(SearchMenu, engine.Name, engine == current, () => _s.SetSearchTemplate(engine.Template));
+        SearchMenu.Items.Add(new MenuFlyoutSeparator());
+        AddChoice(SearchMenu, "Outro endereço…", current is null, () => _ = ChooseSearchAddressAsync());
+    }
+
+    private async Task ChooseSearchAddressAsync()
+    {
+        if (await PromptAsync("Endereço de busca", "Endereço com {0} no lugar do que você digita", _s.SearchTemplate) is not { } text)
+            return;
+        if (text.Length == 0)
+            _s.SetSearchTemplate(CommandParser.DefaultSearchTemplate);
+        else if (UrlSafety.IsValidSearchTemplate(text))
+            _s.SetSearchTemplate(text);
+        else
+            await ShowMessageAsync("Endereço de busca", "O endereço precisa começar com https:// e ter {0}.");
+    }
+
+    /// <summary>One of a few choices, with a check mark on the current one. Menus are rebuilt each time they open.</summary>
+    private static void AddChoice(MenuFlyoutSubItem menu, string text, bool isCurrent, Action choose)
+    {
+        var item = new ToggleMenuFlyoutItem { Text = text, IsChecked = isCurrent };
+        item.Click += (_, _) => choose();
+        menu.Items.Add(item);
     }
 
     private static void AddMenuItem(MenuFlyoutSubItem menu, string text, Action action)
@@ -2295,4 +2345,29 @@ public sealed partial class MainWindow : Window, IPageHost
     public void ShowAppearance() => AppearanceFlyout.ShowAt(AppearanceButton);
 
     public void HideAppearance() => AppearanceFlyout.Hide();
+
+    /// <summary>Opens the main menu, with the search engines unfolded once it is up.</summary>
+    public async Task<MenuFlyout> ShowSearchMenuAsync()
+    {
+        MainMenu.ShowAt(MenuButton);
+        await UnfoldAsync(SearchMenu);
+        return MainMenu;
+    }
+
+    /// <summary>Opens the current page's menu, with the new-window choices unfolded once it is up.</summary>
+    public async Task<MenuFlyout> ShowSiteMenuAsync()
+    {
+        var menu = BuildNodeMenu(Current!);
+        menu.ShowAt(Tree, new Windows.Foundation.Point(60, 80));
+        await UnfoldAsync(menu.Items.OfType<MenuFlyoutSubItem>().Single());
+        return menu;
+    }
+
+    private static async Task UnfoldAsync(MenuFlyoutSubItem item)
+    {
+        await Task.Delay(TimeSpan.FromSeconds(1)); // the menu's opening animation
+        var peer = Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(item);
+        if (peer.GetPattern(Microsoft.UI.Xaml.Automation.Peers.PatternInterface.ExpandCollapse) is Microsoft.UI.Xaml.Automation.Provider.IExpandCollapseProvider sub)
+            sub.Expand();
+    }
 }

@@ -44,6 +44,7 @@ O Dog Browser é feito de três apps nativos que usam o mesmo formato de dados. 
 | Histórico com busca (90 dias) | ✓ | ✓ | ✓ |
 | [Janela anônima](janela-anonima.md) | ✓ | ✓ | ✓ |
 | Lista de downloads | ✓ | ✗ os arquivos vão para a pasta Downloads | ✓ |
+| Escolher o buscador | ✓ pelo menu | ✓ pelos Ajustes | ◐ pelo menu, digitando o endereço de busca |
 | Temas e 6 cores de destaque | ✓ | ✓ | ✓ |
 
 ## Instalação

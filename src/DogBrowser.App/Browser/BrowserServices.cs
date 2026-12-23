@@ -116,6 +116,12 @@ public sealed class BrowserServices : IDisposable
         await view.EnsureCoreWebView2Async(env, options);
     }
 
+    public void SetSearchTemplate(string template)
+    {
+        SearchTemplate = template;
+        Db.SetSetting("search.template", template);
+    }
+
     public void SetAdblockEnabled(bool enabled)
     {
         Adblock.Enabled = enabled;
