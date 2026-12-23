@@ -79,7 +79,7 @@ O workflow [`build.yml`](../.github/workflows/build.yml) roda em todo PR e em to
 | Core and ad-block tests | Linux | Testes do Rust, scriptlets, listas reais, testes .NET, benchmark do bloqueador no resumo |
 | Windows app (x64 e ARM64) | Windows | Testes, publicação, confere a DLL e os scriptlets, teste de fumaça com o app de verdade, instalador, instalação silenciosa e desinstalação, assinatura (só na `main`), capturas de tela |
 | macOS app (universal) | macOS | Testes, listas reais compiladas pelo WebKit, app universal, teste de fumaça, `.dmg`, capturas de tela |
-| Linux package (Arch, Omarchy) | Contêiner Arch Linux | Pacote, instalação com o `pacman`, testes, teste de fumaça em Wayland e X11, capturas de tela |
+| Linux package (Arch, Omarchy) | Contêiner Arch Linux | Pacote, instalação com o `pacman`, testes, teste de fumaça em Wayland e X11, compartilhar a tela com um portal de verdade, capturas de tela |
 | GitHub Release | Linux, só na `main` | Cria a tag `v0.1.<n>` com os pacotes dos três sistemas e o `SHA256SUMS.txt` |
 
 ## Como contribuir

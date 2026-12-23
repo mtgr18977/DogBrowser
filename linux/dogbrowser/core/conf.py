@@ -42,6 +42,7 @@ ENTRIES = [
     Entry("busca", "modelo", "search.template", "text", "endereço de busca; {0} é o que você digitou"),
     Entry("atualizacoes", "procurar_ao_abrir", "update.auto", "bool", "procura versão nova uma vez por dia"),
 ]  # fmt: skip
+SETTING_KEYS = {e.setting for e in ENTRIES}
 
 _TRUE = {"sim", "s", "true", "1", "ligado", "yes"}
 _FALSE = {"nao", "n", "false", "0", "desligado", "no"}

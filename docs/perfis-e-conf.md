@@ -96,11 +96,14 @@ O Dog é tolerante com a escrita: aceita `sim`/`não`, `s`/`n`, `ligado`/`deslig
 
 ### Ligar um perfil a um .conf
 
-> Só no Windows. No Mac e no Linux, importe o arquivo de novo quando ele mudar.
+> No Windows e no Linux. No Mac, importe o arquivo de novo quando ele mudar.
 
-"Ligar este perfil a um .conf…" mantém o arquivo sempre em dia:
+"Ligar este perfil a um .conf…" (no Linux, "Ligar a um .conf…") mantém o arquivo sempre em dia:
 
 - ao abrir, o Dog lê o arquivo, se ele mudou desde a última vez;
+- no Linux, também lê com o Dog aberto: salve o arquivo no editor e a mudança aparece na hora;
 - cada mudança de tema, barra lateral, bloqueador, busca ou regra de site é gravada no arquivo.
+
+O Dog reescreve o arquivo inteiro, então os comentários que você escrever nele se perdem na próxima mudança. Se o arquivo for um link simbólico (dotfiles), no Linux o link continua valendo.
 
 Com o arquivo numa pasta do Google Drive, o mesmo visual vai para outro computador ou outro perfil. "Desligar do .conf" desfaz a ligação. O código está em [`DogConfig.cs`](../src/DogBrowser.Core/Config/DogConfig.cs).

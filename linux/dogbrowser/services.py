@@ -5,17 +5,20 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import re
 import shlex
 import shutil
 import socket
 import time
+from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import QFileSystemWatcher, QObject, QProcess, QTimer, QUrl, Signal
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 
 from . import __version__
+from .core import conf
 from .core.sync import FolderSync
 
 log = logging.getLogger(__name__)
@@ -97,6 +100,137 @@ class SyncController(QObject):
         """At exit: write what is still waiting."""
         if self._push_timer.isActive():
             self.push()
+
+
+class ConfLink(QObject):
+    """Keeps Dog and one .conf file in step: reads the file when it changes, writes it 1.5 s after a change here."""
+
+    applied = Signal(list)  # the file changed settings here; its warnings
+
+    def __init__(self, store, sites, parent=None):
+        super().__init__(parent)
+        self._store, self._sites = store, sites
+        self._reading = False
+        self.error: str | None = None
+        self._watcher = QFileSystemWatcher(self)
+        self._read_timer = QTimer(self, singleShot=True, interval=500, timeout=self.read_if_changed)
+        self._write_timer = QTimer(self, singleShot=True, interval=1500, timeout=self.write)
+        self._watcher.fileChanged.connect(lambda _: self._read_timer.start())
+        self._watcher.directoryChanged.connect(lambda _: self._read_timer.start())
+        store.setting_written = self._setting_written
+
+    @property
+    def path(self) -> Path | None:
+        text = self._store.get("conf.path")
+        return Path(text) if text else None
+
+    def start(self) -> None:
+        if self.path:
+            self._watch()
+            self.read_if_changed()
+
+    def link(self, path: Path) -> list[str]:
+        """Loads the file if it has settings, or creates it. Raises OSError or ValueError and links nothing."""
+        warnings: list[str] = []
+        text = path.read_text("utf-8-sig") if path.exists() else ""
+        if text.strip():
+            data = conf.parse(text)
+            if not data.settings and not data.sites:  # some other file: the next change here would overwrite it
+                raise ValueError("o arquivo não tem configurações do Dog")
+            warnings = self.apply(data)
+        else:
+            self._export(path)
+        self._store.set("conf.path", str(path))
+        self._store.set("conf.syncedAt", path.stat().st_mtime_ns)
+        self.error = None
+        self._watch()
+        return warnings
+
+    def unlink(self) -> None:
+        self._write_timer.stop()
+        self._store.set("conf.path", "")
+        self.error = None
+        self._watch()
+
+    def apply(self, data: conf.ConfData) -> list[str]:
+        """Takes the settings and site rules of a .conf, touching only what is different."""
+        self._reading = True
+        try:
+            for key, value in data.settings.items():
+                if self._store.get(key) != value:
+                    self._store.set(key, value)
+            known = {r.domain: replace(r, updated_at=0) for r in self._sites.user_rules}
+            for rule in data.sites:
+                if known.get(rule.domain) != rule:
+                    self._sites.set(rule)
+        finally:
+            self._reading = False
+        return data.warnings
+
+    def read_if_changed(self) -> None:
+        path = self.path
+        if not path:
+            return
+        self._watch()  # editors replace the file, which ends the watch on the old one
+        try:
+            modified = str(path.stat().st_mtime_ns)
+            if modified == self._store.get("conf.syncedAt"):
+                return
+            data = conf.parse(path.read_text("utf-8-sig"))
+        except FileNotFoundError:
+            return  # a folder that is not mounted now, or an editor half way through saving
+        except (OSError, ValueError) as e:
+            self._failed(e)
+            return
+        self.error = None
+        self._write_timer.stop()  # the file is newer than what was waiting
+        self._store.set("conf.syncedAt", modified)
+        self.applied.emit(self.apply(data))
+
+    def changed(self) -> None:
+        """A setting or a site rule changed here."""
+        if self.path and not self._reading:
+            self._write_timer.start()
+
+    def _setting_written(self, key: str) -> None:
+        if key in conf.SETTING_KEYS:
+            self.changed()
+
+    def write(self) -> None:
+        path = self.path
+        if not path:
+            return
+        try:
+            self._export(path)
+            self._store.set("conf.syncedAt", path.stat().st_mtime_ns)
+            self.error = None
+        except OSError as e:
+            self._failed(e)  # the next change tries again
+
+    def _export(self, path: Path) -> None:
+        path = path.resolve()  # a dotfiles link stays a link
+        temp = path.with_name(path.name + ".tmp")
+        try:
+            temp.write_text(conf.export(self._store.get, self._sites.user_rules), encoding="utf-8")
+            os.replace(temp, path)
+        finally:
+            temp.unlink(missing_ok=True)
+
+    def _failed(self, e: Exception) -> None:
+        self.error = getattr(e, "strerror", None) or str(e)
+        log.warning("conf: %s", e)
+
+    def _watch(self) -> None:
+        if old := self._watcher.files() + self._watcher.directories():
+            self._watcher.removePaths(old)
+        if self.path:
+            real = self.path.resolve()
+            self._watcher.addPaths([str(p) for p in (real.parent, real) if p.exists()])
+
+    def finish(self) -> None:
+        """At exit: write what is still waiting."""
+        if self._write_timer.isActive():
+            self.write()
 
 
 def _version(text: str) -> tuple[int, ...]:

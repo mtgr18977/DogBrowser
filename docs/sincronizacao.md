@@ -53,4 +53,4 @@ Com [perfis](perfis-e-conf.md) (Windows), cada perfil que não é o padrão sinc
 
 ## Alternativa: só o visual
 
-Para levar só o tema e as configurações, sem as farejadas, use um [arquivo .conf](perfis-e-conf.md). No Windows, o perfil pode ficar ligado a um `.conf` guardado na nuvem. No Mac e no Linux, exporte e importe.
+Para levar só o tema e as configurações, sem as farejadas, use um [arquivo .conf](perfis-e-conf.md). No Windows e no Linux, o Dog pode ficar ligado a um `.conf` guardado na nuvem. No Mac e no Linux, exporte e importe.

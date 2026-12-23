@@ -338,7 +338,7 @@ jobs:
       PKG: linux/dist/DogBrowser-linux-x86_64.pkg.tar.zst
     steps:
       - name: Tools
-        run: pacman -Syu --noconfirm --needed base-devel git rust nodejs python-pytest ruff desktop-file-utils weston xorg-server-xvfb mesa ttf-liberation inter-font namcap
+        run: pacman -Syu --noconfirm --needed base-devel git rust nodejs python-pytest ruff desktop-file-utils weston xorg-server-xvfb mesa ttf-liberation inter-font namcap sway pipewire wireplumber xdg-desktop-portal xdg-desktop-portal-wlr
       - uses: actions/checkout@v4
       - name: Build uBlock Origin scriptlets
         run: |
@@ -382,6 +382,8 @@ jobs:
           done
           head -qn1 /tmp/smoke-wayland.txt /tmp/smoke-x11.txt | grep -vqx ok && exit 1
           printf '### Linux smoke test\n```\n%s\n```\n' "$(cat /tmp/smoke-wayland.txt)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Screen sharing on Wayland (Sway with a real portal)
+        run: su dog -c 'cd /tmp && dbus-run-session -- "$0" /tmp/smoke-portal.txt' "$PWD/linux/scripts/portal-smoke-test.sh"
       - uses: actions/upload-artifact@v4
         with:
           name: DogBrowser-linux

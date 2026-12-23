@@ -7,6 +7,7 @@ O motor das páginas é o do Edge (WebView2) no Windows, o do Safari (WebKit) no
 | Proteção | Windows | Mac | Linux | Por quê |
 |---|:-:|:-:|:-:|---|
 | Páginas só abrem endereços `http`/`https` pelo Dog | ✓ | ✓ | ✓ | Um site não consegue fazer o Dog abrir `file://` (no Windows, um `\\servidor\pasta` vaza o hash da sua senha), `javascript:` ou outro esquema |
+| Compartilhar a tela pede a sua escolha a cada vez | ✓ (do WebView2) | — | ✓ | Uma página não vê a tela sozinha, nem em segundo plano |
 | Limite de links por página (8 a cada 3 s) | ✓ | ✓ | ✓ | Um script não consegue encher a árvore de páginas |
 | Mensagens só da página principal | ✓ | ✓ | ✓ | Um anúncio num iframe não fala com o Dog |
 | Apps externos (`mailto:`, Zoom, Teams…) pedem confirmação | ✓ (do WebView2) | ✓ | ✓ | Um site não abre outro app sem você ver |
