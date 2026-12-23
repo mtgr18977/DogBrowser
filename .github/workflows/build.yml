@@ -9,15 +9,11 @@ on:
 permissions:
   contents: read
 
-# The scriptlets run inside every page, so they come from a fixed, reviewed uBlock Origin
+# The scriptlets and redirect bodies run inside pages, so they come from a fixed, reviewed uBlock Origin
 # release, not from whatever is on its main branch. To update: change both lines together.
 env:
   UBO_TAG: "1.77.4"
   UBO_COMMIT: "107ff911f2c091fb38ef9b3d3c7e84e2d0eb18fa"
-  # The same goes for Brave's resources.json, more scripts that can run inside pages.
-  # To update: pick a commit of brave/adblock-resources and change both lines together.
-  BRAVE_RESOURCES_COMMIT: "f86113be156df2728634820d8b53fbda6d7da84f"
-  BRAVE_RESOURCES_SHA256: "c7e90e504479d8769778798ac7dec4fd6c386956271ed7ce14355daff7ffab6a"
 
 jobs:
   core:
@@ -39,23 +35,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Build uBlock Origin scriptlets
+      - name: Build uBlock Origin scriptlets and redirect bodies
         shell: bash
         run: |
           git clone --depth 1 --branch "$UBO_TAG" --filter=blob:none --sparse https://github.com/gorhill/uBlock.git "$RUNNER_TEMP/ublock"
           test "$(git -C "$RUNNER_TEMP/ublock" rev-parse HEAD)" = "$UBO_COMMIT" || { echo "uBlock tag $UBO_TAG moved"; exit 1; }
-          git -C "$RUNNER_TEMP/ublock" sparse-checkout set src/js/resources
+          git -C "$RUNNER_TEMP/ublock" sparse-checkout set src/js/resources src/web_accessible_resources
           mkdir -p build
-          node tools/build-scriptlets.mjs "$RUNNER_TEMP/ublock/src/js/resources/scriptlets.js" build/scriptlets.json
-      - name: Download Brave's ad-block resources (fixed version)
-        shell: bash
-        run: |
-          curl -fsSL --retry 3 -o build/resources.json "https://raw.githubusercontent.com/brave/adblock-resources/$BRAVE_RESOURCES_COMMIT/dist/resources.json"
-          echo "$BRAVE_RESOURCES_SHA256  build/resources.json" | sha256sum -c -
+          node tools/build-scriptlets.mjs "$RUNNER_TEMP/ublock" build/scriptlets.json
       - name: Download real filter lists for the benchmark
         run: |
           mkdir -p lists
-          cp build/scriptlets.json build/resources.json lists/
+          cp build/scriptlets.json lists/
           curl -fsSL -o lists/easylist.txt https://easylist.to/easylist/easylist.txt
           curl -fsSL -o lists/easyprivacy.txt https://easylist.to/easylist/easyprivacy.txt
           curl -fsSL -o lists/filters.txt https://ublockorigin.github.io/uAssets/filters/filters.txt
@@ -98,19 +89,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Build uBlock Origin scriptlets
+      - name: Build uBlock Origin scriptlets and redirect bodies
         shell: bash
         run: |
           git clone --depth 1 --branch "$UBO_TAG" --filter=blob:none --sparse https://github.com/gorhill/uBlock.git "$RUNNER_TEMP/ublock"
           test "$(git -C "$RUNNER_TEMP/ublock" rev-parse HEAD)" = "$UBO_COMMIT" || { echo "uBlock tag $UBO_TAG moved"; exit 1; }
-          git -C "$RUNNER_TEMP/ublock" sparse-checkout set src/js/resources
+          git -C "$RUNNER_TEMP/ublock" sparse-checkout set src/js/resources src/web_accessible_resources
           mkdir -p build
-          node tools/build-scriptlets.mjs "$RUNNER_TEMP/ublock/src/js/resources/scriptlets.js" build/scriptlets.json
-      - name: Download Brave's ad-block resources (fixed version)
-        shell: bash
-        run: |
-          curl -fsSL --retry 3 -o build/resources.json "https://raw.githubusercontent.com/brave/adblock-resources/$BRAVE_RESOURCES_COMMIT/dist/resources.json"
-          echo "$BRAVE_RESOURCES_SHA256  build/resources.json" | sha256sum -c -
+          node tools/build-scriptlets.mjs "$RUNNER_TEMP/ublock" build/scriptlets.json
       - name: Build native ad-block library
         shell: pwsh
         run: |
@@ -130,7 +116,6 @@ jobs:
           if (-not (Test-Path publish/${{ matrix.rid }}/dogblock.dll)) { throw "dogblock.dll missing from the publish folder" }
           if (-not (Test-Path publish/${{ matrix.rid }}/DogBrowser.exe)) { throw "DogBrowser.exe missing" }
           if (-not (Test-Path publish/${{ matrix.rid }}/scriptlets.json)) { throw "scriptlets.json missing" }
-          if (-not (Test-Path publish/${{ matrix.rid }}/resources.json)) { throw "resources.json missing" }
       - name: Smoke test (launch the real app and load a page)
         if: matrix.platform == 'x64'
         shell: pwsh
@@ -159,7 +144,7 @@ jobs:
           $p = Start-Process $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER" -PassThru -Wait
           if ($p.ExitCode -ne 0) { throw "Setup exited with $($p.ExitCode)" }
           $app = Join-Path $env:LOCALAPPDATA "Programs\Dog Browser"
-          foreach ($f in "DogBrowser.exe", "dogblock.dll", "scriptlets.json", "resources.json") {
+          foreach ($f in "DogBrowser.exe", "dogblock.dll", "scriptlets.json") {
             if (-not (Test-Path (Join-Path $app $f))) { throw "$f missing after install" }
           }
           $p = Start-Process (Join-Path $app "unins000.exe") -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -PassThru -Wait
@@ -354,18 +339,13 @@ jobs:
       - name: Tools
         run: pacman -Syu --noconfirm --needed base-devel git rust nodejs python-pytest ruff desktop-file-utils weston xorg-server-xvfb mesa ttf-liberation inter-font namcap sway pipewire wireplumber xdg-desktop-portal xdg-desktop-portal-wlr
       - uses: actions/checkout@v4
-      - name: Build uBlock Origin scriptlets
+      - name: Build uBlock Origin scriptlets and redirect bodies
         run: |
           git clone --depth 1 --branch "$UBO_TAG" --filter=blob:none --sparse https://github.com/gorhill/uBlock.git /tmp/ublock
           test "$(git -C /tmp/ublock rev-parse HEAD)" = "$UBO_COMMIT" || { echo "uBlock tag $UBO_TAG moved"; exit 1; }
-          git -C /tmp/ublock sparse-checkout set src/js/resources
+          git -C /tmp/ublock sparse-checkout set src/js/resources src/web_accessible_resources
           mkdir -p build
-          node tools/build-scriptlets.mjs /tmp/ublock/src/js/resources/scriptlets.js build/scriptlets.json
-      - name: Download Brave's ad-block resources (fixed version)
-        shell: bash
-        run: |
-          curl -fsSL --retry 3 -o build/resources.json "https://raw.githubusercontent.com/brave/adblock-resources/$BRAVE_RESOURCES_COMMIT/dist/resources.json"
-          echo "$BRAVE_RESOURCES_SHA256  build/resources.json" | sha256sum -c -
+          node tools/build-scriptlets.mjs /tmp/ublock build/scriptlets.json
       - name: Build the package (makepkg refuses to run as root)
         run: |
           useradd -m dog
@@ -401,6 +381,22 @@ jobs:
           done
           head -qn1 /tmp/smoke-wayland.txt /tmp/smoke-x11.txt | grep -vqx ok && exit 1
           printf '### Linux smoke test\n```\n%s\n```\n' "$(cat /tmp/smoke-wayland.txt)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Widevine (DRM), with the module from Google Chrome
+        run: |
+          # Only for this test: the module is Google's and never goes into the package.
+          curl -fsSL --retry 3 -o /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+          mkdir /tmp/chrome
+          bsdtar -xOf /tmp/chrome.deb 'data.tar*' | bsdtar -xf - -C /tmp/chrome ./opt/google/chrome/WidevineCdm
+          mkdir -p /opt/google/chrome
+          cp -r /tmp/chrome/opt/google/chrome/WidevineCdm /opt/google/chrome/
+          drm() {
+            su dog -c "cd /tmp && DOG_TEST_DRM=$1 LIBGL_ALWAYS_SOFTWARE=1 QT_QPA_PLATFORM=xcb dbus-run-session xvfb-run -a -s '-screen 0 1440x900x24' timeout 90 dogbrowser --data-dir /tmp/drm-$1 --smoke-test /tmp/drm-$1.txt" || true
+            cat "/tmp/drm-$1.txt"
+            head -n1 "/tmp/drm-$1.txt" | grep -qx ok
+          }
+          drm load
+          # This one also needs Google's test license server, so an outage there is only a warning.
+          drm play || echo "::warning::The protected test video did not play"
       - name: Screen sharing on Wayland (Sway with a real portal)
         run: su dog -c 'cd /tmp && dbus-run-session -- "$0" /tmp/smoke-portal.txt' "$PWD/linux/scripts/portal-smoke-test.sh"
       - uses: actions/upload-artifact@v4

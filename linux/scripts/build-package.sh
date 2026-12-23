@@ -7,12 +7,10 @@ repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 export DOG_REPO=$repo DOG_VERSION=${1:-0.1.0}
 shift || true
 
-for file in scriptlets.json resources.json; do
-    if [[ ! -f $repo/build/$file ]]; then
-        echo "Falta build/$file. Veja 'Compilar' em docs/linux.md." >&2
-        exit 1
-    fi
-done
+if [[ ! -f $repo/build/scriptlets.json ]]; then
+    echo "Falta build/scriptlets.json. Veja 'Compilar' em docs/linux.md." >&2
+    exit 1
+fi
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

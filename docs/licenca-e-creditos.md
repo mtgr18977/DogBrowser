@@ -25,8 +25,7 @@ A licença MIT vale para o código deste repositório. Os componentes de terceir
 | Componente | Autor | Licença | Como entra |
 |---|---|---|---|
 | [adblock-rust](https://github.com/brave/adblock-rust) | Brave Software | MPL-2.0 | Compilado dentro de `dogblock.dll` (Windows) e `libdogblock.so` (Linux) |
-| [Scriptlets do uBlock Origin](https://github.com/gorhill/uBlock) | Raymond Hill e contribuidores | GPLv3 | Convertidos no build por `tools/build-scriptlets.mjs` e distribuídos como `scriptlets.json` nos apps do Windows e do Linux. Tiram os anúncios de vídeo do YouTube |
-| [Brave adblock resources](https://github.com/brave/adblock-resources) | Brave Software e contribuidores do uBlock Origin | MPL-2.0 / GPLv3 | Baixados no build, numa versão fixa, e distribuídos como `resources.json` nos apps do Windows e do Linux |
+| [Scriptlets e recursos neutros do uBlock Origin](https://github.com/gorhill/uBlock) | Raymond Hill e contribuidores | GPLv3 | Convertidos no build por `tools/build-scriptlets.mjs` e distribuídos como `scriptlets.json` nos apps do Windows e do Linux. Os scriptlets tiram os anúncios de vídeo do YouTube; os recursos neutros entram no lugar de anúncios bloqueados |
 | [Readability.js](https://github.com/mozilla/readability) 0.6.0 | Mozilla e Arc90 | Apache-2.0 | Embutido nos apps do Windows e do Linux para o modo de leitura (`src/DogBrowser.App/Browser/Reader`, com a licença ao lado). Alterado só para não montar HTML a partir de texto, por causa dos sites com Trusted Types |
 | [.NET](https://github.com/dotnet/runtime) | Microsoft / .NET Foundation | MIT | O app do Windows é autocontido |
 | [Windows App SDK / WinUI 3](https://github.com/microsoft/WindowsAppSDK) | Microsoft | MIT | Interface no Windows |

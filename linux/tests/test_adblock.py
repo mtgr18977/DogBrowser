@@ -24,20 +24,17 @@ def test_blocks_hides_and_survives_the_cache():
         Engine.deserialize(b"lixo")
 
 
-def test_bundled_scriptlets_and_redirects(tmp_path, monkeypatch):
-    noop = '[{"name":"noop.js","aliases":[],"kind":{"mime":"application/javascript"},"content":"%s"}]'
-    shipped, real = tmp_path / "shipped.json", adblock.data_file
-    shipped.write_text(noop % "KGZ1bmN0aW9uKCl7fSkoKQ==")
-    monkeypatch.setattr(adblock, "data_file", lambda name: shipped if name == "resources.json" else real(name))
-    # Older versions downloaded this file: only the one that ships with the app counts.
-    cache = tmp_path / "cache"
-    cache.mkdir()
-    (cache / "resources.json").write_text(noop % "YmFpeGFkbw==")
-    blocker = Adblocker(cache, True)
-    e = Engine.from_rules("||t.example^$script,redirect=noop.js\n", "example.org##+js(set-constant, dogTest, true)\n")
+def test_bundled_scriptlets_and_redirects(tmp_path):
+    blocker = Adblocker(tmp_path, True)
+    e = Engine.from_rules(
+        "||t.example^$script,redirect=noopjs\n||t.example^$image,redirect=1x1.gif\n",
+        "example.org##+js(set-constant, dogTest, true)\n",
+    )
     blocker._load_resources(e)
     code, body = e.check("https://t.example/x.js", "https://example.org/", "script")
-    assert code == REDIRECT and body == "data:application/javascript;base64,KGZ1bmN0aW9uKCl7fSkoKQ=="
+    assert code == REDIRECT and body.startswith("data:application/javascript")
+    code, body = e.check("https://t.example/x.gif", "https://example.org/", "image")
+    assert code == REDIRECT and body.startswith("data:image/gif")
     assert "dogTest" in e.cosmetic("https://example.org/")["injected_script"]
 
 

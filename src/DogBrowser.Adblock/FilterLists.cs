@@ -35,11 +35,8 @@ public static class FilterLists
         "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/quick-fixes.txt",
         "GPLv3, uBlock Origin contributors", Trusted: true);
 
-    /// <summary>For the About page: resources shipped with the app, at the version fixed in the build.</summary>
-    public const string ResourcesCredit = "Brave adblock resources: MPL-2.0 / GPLv3, Brave Software and uBlock Origin contributors";
-
-    /// <summary>For the About page: scriptlets built from uBlock Origin's sources at build time.</summary>
-    public const string ScriptletsCredit = "uBlock Origin scriptlets: GPLv3, Raymond Hill e contribuidores do uBlock Origin";
+    /// <summary>For the About page: scriptlets and redirect bodies built from uBlock Origin's sources at build time.</summary>
+    public const string ScriptletsCredit = "Scriptlets e recursos do uBlock Origin: GPLv3, Raymond Hill e contribuidores do uBlock Origin";
 
     public static readonly IReadOnlyList<FilterListSource> Default = [EasyList, EasyPrivacy, UBlockFilters, UBlockQuickFixes];
 }

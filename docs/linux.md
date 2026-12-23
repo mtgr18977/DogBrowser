@@ -53,7 +53,7 @@ O atalho de navegador do Omarchy abre o navegador padrão do sistema. Então bas
 |---|---|---|
 | Motor | WebView2 (Edge) | Qt WebEngine (Chromium) |
 | Senhas salvas | sim | não: o Qt WebEngine não guarda senhas. Os logins continuam abertos entre uma sessão e outra |
-| Netflix, Spotify e outros com DRM | sim | não, sem instalar o Widevine à parte |
+| Netflix, Spotify e outros com DRM | sim | com o Widevine de outro navegador: veja [Netflix, Spotify e DRM](#netflix-spotify-e-drm) |
 | Google Drive | pasta do app oficial | o Google não tem app para Linux; use uma pasta do Syncthing, Dropbox ou rclone |
 
 ## Compartilhar a tela
@@ -66,6 +66,21 @@ Quando um site pede para ver a tela (Google Meet, Zoom, Slack…), o Dog pergunt
 | X11 | Escolha a tela ou a janela numa lista |
 
 Só a página na tela pode pedir, e a resposta vale para aquela vez. Para parar, use o botão do próprio site ou feche a página. O som do computador não vai junto. Janelas de login (popups) não podem compartilhar a tela.
+
+## Netflix, Spotify e DRM
+
+Serviços com DRM precisam do Widevine, um módulo do Google. O Dog não pode distribuí-lo, então usa o que outro navegador já instalou neste computador. Se houver mais de um, usa o mais novo.
+
+| Você tem | O que fazer |
+|---|---|
+| Google Chrome, que já vem com o módulo | Nada |
+| Firefox | Abra a Netflix nele uma vez e aceite ativar o DRM |
+| Chromium, Brave, Edge ou Vivaldi | Nada, se a Netflix já toca nele |
+| Nenhum deles | Instale o Chrome (`yay -S google-chrome`) |
+
+Depois, feche e abra o Dog. Menu > **Netflix, Spotify e DRM…** mostra se ele encontrou o módulo e qual é a versão. Para usar outro, abra com `QTWEBENGINE_CHROMIUM_FLAGS="--widevine-path=/caminho/libwidevinecdm.so"`.
+
+O CI toca um vídeo protegido de teste, mas não tem conta na Netflix nem no Spotify. A qualidade máxima do vídeo é decisão de cada serviço.
 
 ## Onde ficam os dados
 
@@ -89,13 +104,10 @@ Só a página na tela pode pedir, e a resposta vale para aquela vez. Para parar,
 Precisa de `base-devel`, `rust`, `nodejs` e `git`, além das dependências do pacote.
 
 ```bash
-# scriptlets do uBlock Origin (a versão fica em UBO_TAG, no build.yml)
+# scriptlets e recursos neutros do uBlock Origin (a versão fica em UBO_TAG, no build.yml)
 git clone --depth 1 --branch 1.77.4 https://github.com/gorhill/uBlock.git /tmp/ublock
 mkdir -p build
-node tools/build-scriptlets.mjs /tmp/ublock/src/js/resources/scriptlets.js build/scriptlets.json
-
-# recursos da Brave (a versão fica em BRAVE_RESOURCES_COMMIT, no build.yml)
-curl -fsSL -o build/resources.json https://raw.githubusercontent.com/brave/adblock-resources/f86113be156df2728634820d8b53fbda6d7da84f/dist/resources.json
+node tools/build-scriptlets.mjs /tmp/ublock build/scriptlets.json
 
 linux/scripts/build-package.sh 0.1.0 --syncdeps    # linux/dist/DogBrowser-linux-x86_64.pkg.tar.zst
 ```

@@ -255,7 +255,9 @@ public sealed class PageView : IDisposable
 
         var env = _services.Environment!;
         e.Response = result.Decision == BlockDecision.Redirect && DataUrl.TryDecode(result.RedirectDataUrl, out var mime, out var bytes)
-            ? env.CreateWebResourceResponse(new MemoryStream(bytes).AsRandomAccessStream(), 200, "OK", $"Content-Type: {mime}")
+            ? env.CreateWebResourceResponse(new MemoryStream(bytes).AsRandomAccessStream(), 200, "OK",
+                // The usual ad tags ask for their script with crossorigin="anonymous": without this header it would not run.
+                $"Content-Type: {mime}\r\nAccess-Control-Allow-Origin: *")
             : env.CreateWebResourceResponse(null, 204, "No Content", "");
         BlockedCount++;
         _host.OnPageStateChanged(this);
