@@ -207,7 +207,7 @@ class Adblocker:
             self._busy.release()
 
     def _write(self, name: str, data: bytes) -> None:
-        temp = self._cache / (name + ".tmp")
+        temp = self._cache / f"{name}.{os.getpid()}.tmp"  # a private window shares this folder with its profile
         temp.write_bytes(data)
         os.replace(temp, self._cache / name)
 

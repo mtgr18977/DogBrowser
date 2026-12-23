@@ -177,21 +177,28 @@ class RequestFilter(QWebEngineUrlRequestInterceptor):
 
 
 class Web(QObject):
-    """The browser profile: cookies, cache and logins on disk, scripts, and the ad-block engine."""
+    """The browser profile: cookies, cache and logins, scripts, and the ad-block engine.
+
+    A private one keeps all of a site's data in memory. It only shares the ad-block lists.
+    """
 
     engine_ready = Signal()
 
-    def __init__(self, data_dir: Path, cache_dir: Path, store, sites, theme, parent=None):
+    def __init__(self, data_dir: Path, cache_dir: Path, store, sites, theme, parent=None, private: bool = False):
         super().__init__(parent)
-        self.store, self.sites, self.theme = store, sites, theme
+        self.store, self.sites, self.theme, self.private = store, sites, theme, private
         self.icon_dir = cache_dir / "icons"
-        self.icon_dir.mkdir(parents=True, exist_ok=True)
+        if not private:
+            self.icon_dir.mkdir(parents=True, exist_ok=True)
         self._icons: dict[str, QIcon | None] = {}
 
-        self.profile = p = QWebEngineProfile("dogbrowser", self)
-        p.setPersistentStoragePath(str(data_dir / "web"))
-        p.setCachePath(str(cache_dir / "web"))
-        p.setPersistentCookiesPolicy(QWebEngineProfile.PersistentCookiesPolicy.ForcePersistentCookies)
+        if private:  # without a name, Chromium keeps it off the record
+            self.profile = p = QWebEngineProfile(self)
+        else:
+            self.profile = p = QWebEngineProfile("dogbrowser", self)
+            p.setPersistentStoragePath(str(data_dir / "web"))
+            p.setCachePath(str(cache_dir / "web"))
+            p.setPersistentCookiesPolicy(QWebEngineProfile.PersistentCookiesPolicy.ForcePersistentCookies)
         # The engine is Chromium; without the extra token, sites treat it as such.
         p.setHttpUserAgent(" ".join(w for w in p.httpUserAgent().split() if not w.startswith("QtWebEngine/")))
         languages = list(
@@ -286,6 +293,8 @@ class Web(QObject):
     def save_icon(self, favicon_url: str, icon: QIcon) -> None:
         if favicon_url and not icon.isNull():
             self._icons[favicon_url] = icon
+            if self.private:
+                return
             icon.pixmap(32, 32).save(str(self._icon_path(favicon_url)))
 
     def icon(self, favicon_url: str | None) -> QIcon | None:
@@ -293,6 +302,8 @@ class Web(QObject):
         if not favicon_url:
             return None
         if favicon_url not in self._icons:
+            if self.private:
+                return None
             path = self._icon_path(favicon_url)
             self._icons[favicon_url] = QIcon(str(path)) if path.exists() else None
         return self._icons[favicon_url]

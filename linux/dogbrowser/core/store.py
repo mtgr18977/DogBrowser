@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -14,8 +15,13 @@ from .text import fold
 from .trails import Kind, Node
 from .urls import is_web
 
+log = logging.getLogger(__name__)
+
 SCHEMA_VERSION = 3
 MERGE_WINDOW = 30 * 60 * stamp.TICKS_PER_SECOND
+
+# What a private window does not take from its profile: it neither syncs, nor writes a .conf, nor updates Dog.
+_NOT_PRIVATE = ("sync.", "conf.", "update.")
 
 _MIGRATIONS = {
     1: """
@@ -101,6 +107,33 @@ class Store:
             # One transaction per step: a crash half way does not leave a schema that fails to upgrade.
             self._db.executescript(f"BEGIN; {_MIGRATIONS[v]} PRAGMA user_version = {v}; COMMIT;")
         self.setting_written: Callable[[str], None] = lambda key: None
+
+    @classmethod
+    def private(cls, path: Path) -> Store:
+        """For a private window: only in memory, starting with the settings and site rules of the profile at path."""
+        store = cls()
+        if not path.exists():
+            return store
+        try:
+            source = sqlite3.connect(f"{path.absolute().as_uri()}?mode=ro", uri=True)
+            try:
+                settings = source.execute("SELECT key, value FROM settings").fetchall()
+                rules = source.execute(
+                    "SELECT domain, links_in_place, adblock_paused, popup_policy FROM site_rules"
+                ).fetchall()
+            finally:
+                source.close()
+        except sqlite3.Error as e:  # better the standard settings than no private window
+            log.warning("private window: %s", e)
+            return store
+        store._many(
+            "INSERT INTO settings (key, value) VALUES (?, ?)",
+            [s for s in settings if not s[0].startswith(_NOT_PRIVATE)],
+        )
+        store._many(
+            "INSERT INTO site_rules (domain, links_in_place, adblock_paused, popup_policy) VALUES (?, ?, ?, ?)", rules
+        )
+        return store
 
     def close(self) -> None:
         self._db.close()
