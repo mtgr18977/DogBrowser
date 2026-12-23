@@ -68,6 +68,17 @@ public final class SqliteStore: TrailRepository {
 
     public static func inMemory() -> SqliteStore { try! SqliteStore(path: ":memory:") }
 
+    /// For a private window: only in memory, starting with the settings and site rules of `source`.
+    /// It neither syncs nor updates Dog, so it leaves those settings out.
+    public static func privateCopy(of source: SqliteStore) -> SqliteStore {
+        let store = inMemory()
+        for s in source.loadSettings() where !["sync.", "conf.", "update."].contains(where: s.key.hasPrefix) {
+            store.setSetting(s.key, s.value)
+        }
+        for rule in source.loadSiteRules() { store.saveSiteRule(rule) }
+        return store
+    }
+
     deinit { sqlite3_close(db) }
 
     private func migrate() throws {

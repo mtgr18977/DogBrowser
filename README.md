@@ -20,7 +20,7 @@ Um navegador sem abas para Windows, macOS e Linux. Tudo o que você abre fica nu
 | [Sincronização](docs/sincronizacao.md) | As mesmas farejadas em vários computadores, por uma pasta do Google Drive, Dropbox ou Syncthing. Sem conta e sem servidor do Dog |
 | [Perfis](docs/perfis-e-conf.md) | Trabalho e casa separados, cada um com os seus logins e na sua janela (Windows e Linux) |
 | [Arquivo .conf](docs/perfis-e-conf.md#arquivo-de-configurações-conf) | Todas as configurações num arquivo de texto em português |
-| [Janela anônima](docs/janela-anonima.md) | Esquece tudo ao fechar (Linux) |
+| [Janela anônima](docs/janela-anonima.md) | Esquece tudo ao fechar |
 | [Privacidade](docs/privacidade.md) | Nenhuma telemetria |
 
 Nem tudo existe nos três sistemas ainda. A página [O que funciona em cada sistema](docs/recursos.md) tem a comparação completa.

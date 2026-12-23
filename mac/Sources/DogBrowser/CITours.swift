@@ -7,6 +7,9 @@ import WebKit
 /// became a child page in the Farejadas tree, then writes "ok ..." or "fail ..." and quits.
 @MainActor
 struct SmokeTest {
+    /// The last private window opened.
+    static weak var privateModel: BrowserModel?
+
     let model: BrowserModel
     let output: String
 
@@ -46,12 +49,88 @@ struct SmokeTest {
                 guard model.currentId == child.id else { finish(false, "reopening failed") }
                 // The rows the sidebar shows.
                 log.append("sidebar: " + model.rows.map { String(repeating: "  ", count: $0.depth) + $0.title }.joined(separator: " | "))
+                log.append(try await checkPrivateWindow(normalPage: first.id))
                 finish(true, "farejada with \(model.trails.count) nodes")
             } catch {
                 finish(false, "\(error)")
             }
         }
     }
+}
+
+extension SmokeTest {
+    private static let secret = "segredo-anonimo"
+
+    /// Opens a private window from the menu, gives it something to remember, closes it and looks for traces.
+    private func checkPrivateWindow(normalPage: Int64) async throws -> String {
+        try chooseMenuItem("Nova janela anônima")
+        try await waitFor(seconds: 20, "the private window") { Self.privateModel != nil }
+        guard let hidden = Self.privateModel else { throw Timeout(what: "the private window") }
+        try await waitFor(seconds: 10, "the private window to come to the front") { NSApp.keyWindow?.title == "Janela anônima" }
+        try expect(hidden.isPrivate && !hidden.websiteData.isPersistent && hidden.trails.openPagesInTreeOrder().isEmpty, "a clean private window")
+
+        // The menus act on the window in front.
+        let before = (model.trails.count, hidden.trails.count)
+        try chooseMenuItem("Nova farejada")
+        try await waitFor(seconds: 5, "the menu to act on the private window") { hidden.trails.count == before.1 + 1 }
+        try expect(model.trails.count == before.0, "the normal window to stay as it was")
+
+        hidden.navigate(typed: "https://example.com/?\(Self.secret)")
+        guard let page = hidden.currentNode, page.kind == .page else { throw Timeout(what: "the private page") }
+        try await waitFor(seconds: 45, "the private page to load") {
+            hidden.pages.liveViews[page.id]?.isLoading == false && (hidden.trails.get(page.id)?.title.contains("Example") ?? false)
+        }
+        let read = "document.cookie + ' ' + localStorage.getItem('nota')"
+        let write = "document.cookie = 'nota=\(Self.secret);max-age=9999'; localStorage.setItem('nota', '\(Self.secret)'); "
+        let inside = try await hidden.pages.liveViews[page.id]!.evaluateJavaScript(write + read) as? String
+        try expect(inside == "nota=\(Self.secret) \(Self.secret)", "the private page to store data, got \(inside ?? "nothing")")
+        model.select(normalPage)
+        let outside = try await model.pages.liveViews[normalPage]!.evaluateJavaScript(read) as? String
+        try expect(outside?.contains(Self.secret) == false, "the normal window not to see it, got \(outside ?? "nothing")")
+
+        NSApp.windows.first { $0.title == "Janela anônima" }?.close()
+        try await waitFor(seconds: 10, "the private pages to close") { hidden.pages.liveViews.isEmpty }
+        try await Task.sleep(nanoseconds: 2_000_000_000)
+        try expect(!files(with: "example.com").isEmpty, "to find the normal page on disk")
+        let traces = files(with: Self.secret)
+        try expect(traces.isEmpty, "no traces of the private page, found \(traces)")
+        return "private window: own data, menus follow it, no traces on disk"
+    }
+
+    private func expect(_ ok: Bool, _ what: String) throws {
+        if !ok { throw Unexpected(what: what) }
+    }
+
+    private func chooseMenuItem(_ title: String) throws {
+        for menu in (NSApp.mainMenu?.items ?? []).compactMap(\.submenu) {
+            menu.update()
+            if let i = menu.items.firstIndex(where: { $0.title == title }) {
+                menu.performActionForItem(at: i)
+                return
+            }
+        }
+        throw Unexpected(what: "a menu item called \(title)")
+    }
+
+    /// Files of this profile, and of this app in ~/Library, that contain a text.
+    private func files(with text: String) -> [String] {
+        let library = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
+        let app = Bundle.main.bundleIdentifier ?? "DogBrowser"
+        let folders = [model.dataDir] + ["WebKit", "Caches", "HTTPStorages", "Saved Application State"].flatMap { name in
+            ((try? FileManager.default.contentsOfDirectory(at: library.appendingPathComponent(name), includingPropertiesForKeys: nil)) ?? [])
+                .filter { $0.lastPathComponent.hasPrefix(app) }
+        }
+        let bytes = Data(text.utf8)
+        return folders.flatMap { folder -> [String] in
+            let all = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []
+            return all.filter { (try? Data(contentsOf: $0))?.range(of: bytes) != nil }.map(\.path)
+        }
+    }
+}
+
+struct Unexpected: Error, CustomStringConvertible {
+    let what: String
+    var description: String { "expected \(what)" }
 }
 
 struct Timeout: Error, CustomStringConvertible {

@@ -66,8 +66,7 @@ public sealed class PageView : IDisposable
     public async Task InitializeAsync(string url, double scrollY)
     {
         _restoreScrollY = scrollY;
-        var env = await _services.GetEnvironmentAsync();
-        await View.EnsureCoreWebView2Async(env);
+        await _services.StartWebViewAsync(View);
         if (_disposed)
             return;
         var core = View.CoreWebView2;
@@ -75,7 +74,7 @@ public sealed class PageView : IDisposable
         core.Settings.IsStatusBarEnabled = true;
         core.Settings.IsZoomControlEnabled = true;
         core.Settings.IsGeneralAutofillEnabled = true;
-        core.Settings.IsPasswordAutosaveEnabled = true;
+        core.Settings.IsPasswordAutosaveEnabled = !_services.IsPrivate;
         ApplyColorScheme();
         if (_services.DemoFolder is { } demo)
             core.SetVirtualHostNameToFolderMapping(ScreenshotDemoHost, demo, CoreWebView2HostResourceAccessKind.Allow);
@@ -99,7 +98,9 @@ public sealed class PageView : IDisposable
             _services.Db.SetHistoryTitle(core.Source, core.DocumentTitle);
         };
         _services.Downloads.Attach(core);
-        core.FaviconChanged += (_, _) => UpdateNode(favicon: core.FaviconUri);
+        // The tree downloads icons outside the web view, which leaves them in the Windows cache.
+        if (!_services.IsPrivate)
+            core.FaviconChanged += (_, _) => UpdateNode(favicon: core.FaviconUri);
         core.WebMessageReceived += OnWebMessageReceived;
         core.NewWindowRequested += (_, e) => _host.OnNewWindowRequested(this, e);
         core.WindowCloseRequested += (_, _) => _host.OnPageCloseRequested(this);
