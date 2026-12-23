@@ -49,7 +49,7 @@ Arquivos que o app de nuvem ainda está escrevendo, ou que não são do Dog, sã
 
 ## Com perfis
 
-Com [perfis](perfis-e-conf.md) (Windows), cada perfil que não é o padrão sincroniza numa subpasta própria (`DogBrowser\Perfis\<nome do perfil>`), então as farejadas de dois perfis nunca se misturam.
+Com [perfis](perfis-e-conf.md) (Windows e Linux), cada perfil que não é o padrão sincroniza numa subpasta própria (`DogBrowser/Perfis/<nome do perfil>`), então as farejadas de dois perfis nunca se misturam.
 
 ## Alternativa: só o visual
 

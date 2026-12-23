@@ -9,19 +9,28 @@ import signal
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QLibraryInfo, QLocale, QLockFile, QProcess, QTimer, QTranslator
+from PySide6.QtCore import QLibraryInfo, QLocale, QProcess, QTimer, QTranslator
 from PySide6.QtGui import QIcon
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication
 
 from . import __version__
+from .core.profiles import DEFAULT_ID, Profiles
 from .core.urls import from_args, from_typed
 from .resources import data_file
+from .services import profile_lock
 
 
 def _dir(variable: str, fallback: str) -> Path:
     base = os.environ.get(variable, "")
     return Path(base if os.path.isabs(base) else Path.home() / fallback) / "dogbrowser"
+
+
+def _refuse(text: str) -> int:
+    """Says why nothing opened, also to who started Dog from a key or a menu."""
+    print(text, file=sys.stderr)
+    QProcess.startDetached("notify-send", ["--app-name=Dog Browser", "--icon=dogbrowser", "--", "Dog Browser", text])
+    return 2
 
 
 def _hand_over(socket_path: str, url: str | None) -> bool:
@@ -62,6 +71,7 @@ def _listen(socket_path: str, window) -> QLocalServer:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="dogbrowser", description="Dog Browser: navegação em farejadas, sem abas.")
     parser.add_argument("url", nargs="*", help="endereço ou página .html para abrir")
+    parser.add_argument("--profile", metavar="NOME", help="abre outro perfil, pelo nome ou pelo id")
     parser.add_argument("--data-dir", type=Path, help="usa outra pasta para dados e cache")
     parser.add_argument("--debug", action="store_true", help="mostra mensagens no terminal")
     parser.add_argument("--version", action="version", version=f"Dog Browser {__version__}")
@@ -70,14 +80,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--screenshots", metavar="PASTA", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if args.incognito:  # what Omarchy's private-browser key passes: never open a normal window in its place
-        text = "O Dog ainda não tem janela anônima. Nada foi aberto."
-        print(text, file=sys.stderr)
-        QProcess.startDetached("notify-send", ["--app-name=Dog Browser", "--icon=dogbrowser", "Dog Browser", text])
-        return 2
+        return _refuse("O Dog ainda não tem janela anônima. Nada foi aberto.")
     logging.basicConfig(level=logging.DEBUG if args.debug else logging.WARNING, format="%(name)s: %(message)s")
 
-    data = args.data_dir.absolute() if args.data_dir else _dir("XDG_DATA_HOME", ".local/share")
-    cache = data / "cache" if args.data_dir else _dir("XDG_CACHE_HOME", ".cache")
+    root = args.data_dir.absolute() if args.data_dir else _dir("XDG_DATA_HOME", ".local/share")
+    cache_root = root / "cache" if args.data_dir else _dir("XDG_CACHE_HOME", ".cache")
+    root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    cache_root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    profiles = Profiles(root, cache_root)
+    profile = profiles.find(args.profile or DEFAULT_ID)
+    if not profile:  # never the default in its place: a link for work would open with the personal logins
+        return _refuse(f"O Dog não tem um perfil chamado {args.profile}. Nada foi aberto.")
+    data, cache = profiles.data_dir(profile), profiles.cache_dir(profile)
     data.mkdir(parents=True, exist_ok=True, mode=0o700)
     cache.mkdir(parents=True, exist_ok=True, mode=0o700)
 
@@ -103,8 +117,7 @@ def main(argv: list[str] | None = None) -> int:
             app.installTranslator(translator)
 
     url = from_args(args.url) or (from_typed(" ".join(args.url)) if args.url else None)
-    socket_path, lock = str(data / "dog.sock"), QLockFile(str(data / "dog.lock"))
-    lock.setStaleLockTime(0)  # only a dead process makes the lock stale, never its age
+    socket_path, lock = str(data / "dog.sock"), profile_lock(data)
     if not lock.tryLock(100):
         if _hand_over(socket_path, url):
             return 0
@@ -113,7 +126,7 @@ def main(argv: list[str] | None = None) -> int:
 
     from .window import MainWindow
 
-    window = MainWindow(data, cache)
+    window = MainWindow(profiles, profile)
     server = _listen(socket_path, window)
     window.show()
     if args.smoke_test or args.screenshots:

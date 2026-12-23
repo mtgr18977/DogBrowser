@@ -2,29 +2,46 @@
 
 ## Perfis
 
-> Só no Windows por enquanto. O arquivo `.conf`, mais abaixo, funciona nos três sistemas.
+> No Windows e no Linux. O arquivo `.conf`, mais abaixo, funciona nos três sistemas.
 
-Menu > **Perfis** cria perfis como Trabalho, Faculdade ou Cliente X. Cada perfil tem os seus próprios:
+Menu > **Perfil** cria perfis como Trabalho, Faculdade ou Cliente X. Cada perfil tem os seus próprios:
 
 | Separado por perfil |
 |---|
 | Farejadas |
 | Histórico e downloads |
 | Configurações (tema, bloqueador, busca…) |
-| Logins, cookies e senhas |
+| Logins, cookies e senhas (o Dog no Linux não guarda senhas) |
 | Pasta de sincronização |
 
 Cada perfil abre **na sua janela**, num processo próprio, então dá para usar dois ao mesmo tempo. No menu, o perfil atual aparece marcado; os outros abrem com um clique.
 
-| Perfil | Onde ficam os dados |
+O perfil padrão usa a pasta de sempre, então nada muda para quem já usava o Dog.
+
+| Perfil | Dados no Windows | Dados no Linux |
+|---|---|---|
+| Padrão | `%LOCALAPPDATA%\DogBrowser\Default` | `~/.local/share/dogbrowser` |
+| Outros | `%LOCALAPPDATA%\DogBrowser\Profiles\<id>` | `~/.local/share/dogbrowser/profiles/<id>` |
+| Lista de perfis | `%LOCALAPPDATA%\DogBrowser\profiles.json` | `~/.local/share/dogbrowser/profiles.json` |
+
+**Apagar um perfil** remove as farejadas, o histórico, os logins e os cookies dele neste computador. Não dá para desfazer. Os arquivos baixados, a pasta de sincronização e o `.conf` ligado a ele ficam. Feche a janela do perfil antes de apagar.
+
+Links que vêm de outros apps abrem no perfil padrão.
+
+### Abrir um perfil direto por um atalho
+
+| Sistema | Comando |
 |---|---|
-| Padrão | `%LOCALAPPDATA%\DogBrowser\Default` (a pasta de sempre, então nada muda para quem já usava o Dog) |
-| Outros | `%LOCALAPPDATA%\DogBrowser\Profiles\<id>` |
-| Lista de perfis | `%LOCALAPPDATA%\DogBrowser\profiles.json` |
+| Windows | `DogBrowser.exe --profile <id>` |
+| Linux | `dogbrowser --profile trabalho` (o nome ou o id) |
 
-**Apagar um perfil** remove as farejadas, o histórico, os logins e os cookies dele neste computador. Não dá para desfazer. Os arquivos baixados e o `.conf` ligado a ele ficam.
+No Hyprland, por exemplo:
 
-Para abrir um perfil direto por um atalho do Windows: `DogBrowser.exe --profile <id>`.
+```ini
+bind = SUPER ALT, T, exec, dogbrowser --profile trabalho
+```
+
+No Linux, se o perfil não existir, ou se dois tiverem o mesmo nome, o Dog avisa e não abre nada.
 
 ## Arquivo de configurações (.conf)
 

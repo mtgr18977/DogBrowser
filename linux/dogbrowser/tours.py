@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import http.server
 import os
+import signal
 import threading
 import time
 import traceback
@@ -20,6 +21,7 @@ from PySide6.QtWidgets import QApplication, QMenu
 from .adblock import Engine
 from .core.sites import PopupPolicy, SiteRule
 from .core.trails import Kind
+from .services import delete_profile, profile_lock
 from .web import Popup
 
 _CSS = """
@@ -170,6 +172,35 @@ def _click(view, id: str) -> Generator:
     QTest.mouseClick(view.focusProxy(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(x, y))
 
 
+def _profile_steps(window) -> Generator:
+    """Opens a second profile for real: another process, with its own data."""
+    profiles = window.profiles
+    work = profiles.create("Trabalho", "💼")
+    window._show_profile()
+    assert window.profile_label.toolTip() == "· Pessoal" and window.windowTitle().endswith("Dog Browser · Pessoal")
+    window.open_profile(work)
+    folder = profiles.data_dir(work)
+    lock = profile_lock(folder)
+    yield lambda: lock.getLockInfo()[0] and (folder / "dog.sock").exists()
+    pid = lock.getLockInfo()[0]
+    assert pid != os.getpid(), "o perfil deveria abrir em outro processo"
+    try:
+        delete_profile(profiles, work)
+    except OSError:
+        pass
+    else:
+        raise AssertionError("apagou um perfil aberto")
+    window.open_profile(work)  # already open: the second process hands over and leaves
+    yield 2
+    assert lock.getLockInfo()[0] == pid, "abriu o mesmo perfil duas vezes"
+    os.kill(pid, signal.SIGTERM)
+    yield lambda: not (folder / "dog.lock").exists()
+    assert (folder / "web").is_dir() and (folder / "dog.db").exists(), "o perfil não usou a pasta dele"
+    delete_profile(profiles, work)
+    assert not folder.exists() and not profiles.cache_dir(work).exists() and len(profiles.all) == 1
+    window._show_profile()
+
+
 def _popups() -> list[Popup]:
     return [w for w in QApplication.topLevelWidgets() if isinstance(w, Popup)]
 
@@ -229,6 +260,9 @@ def _smoke(window, notes: list[str]) -> Generator:
     assert window.sites.rule_for(base).popup_policy == PopupPolicy.ALWAYS_PAGE, "janelas novas por site"
     window.sites.set(SiteRule("127.0.0.1"))
     notes.append("importar Markdown e janelas novas por site")
+
+    yield from _profile_steps(window)
+    notes.append("perfil novo na sua janela, com dados próprios, e apagado depois de fechar")
 
     window.open_url(base + "/insistente")
     yield _loaded(window, "Página insistente")

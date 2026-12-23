@@ -4,9 +4,20 @@ from __future__ import annotations
 
 from PySide6.QtCore import QIdentityProxyModel, Qt
 from PySide6.QtWebEngineCore import QWebEngineDesktopMediaRequest
-from PySide6.QtWidgets import QComboBox, QDialog, QDialogButtonBox, QLabel, QListView, QPushButton, QVBoxLayout
+from PySide6.QtWidgets import (
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QFormLayout,
+    QLabel,
+    QLineEdit,
+    QListView,
+    QPushButton,
+    QVBoxLayout,
+)
 
 from .core.bookmarks import Source
+from .core.profiles import MAX_NAME, Profile
 
 
 class BookmarksDialog(QDialog):
@@ -49,6 +60,42 @@ class BookmarksDialog(QDialog):
     @property
     def source(self) -> Source:
         return self._sources[self._choice.currentIndex()]
+
+
+class ProfileDialog(QDialog):
+    """The name and emoji of a new profile, or of one that exists."""
+
+    def __init__(self, profile: Profile | None = None, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Renomear perfil" if profile else "Novo perfil")
+        col = QVBoxLayout(self)
+        col.setContentsMargins(20, 18, 20, 18)
+        col.setSpacing(12)
+        if not profile:
+            text = (
+                "Um perfil tem farejadas, histórico, configurações, logins e cookies próprios. "
+                "Ele abre numa janela separada."
+            )
+            label = QLabel(text, wordWrap=True)
+            label.setMinimumWidth(400)
+            col.addWidget(label)
+        self.name = QLineEdit(
+            profile.name if profile else "", maxLength=MAX_NAME, placeholderText="Trabalho, Faculdade, Cliente X…"
+        )
+        self.emoji = QLineEdit(profile.emoji if profile else "", maxLength=8, maximumWidth=80)
+        form = QFormLayout()
+        form.addRow("Nome", self.name)
+        form.addRow("Emoji (opcional)", self.emoji)
+        col.addLayout(form)
+        buttons = QDialogButtonBox()
+        buttons.addButton("Cancelar", QDialogButtonBox.ButtonRole.RejectRole)
+        ok = buttons.addButton("Renomear" if profile else "Criar e abrir", QDialogButtonBox.ButtonRole.AcceptRole)
+        ok.setDefault(True)
+        ok.setEnabled(bool(profile))
+        self.name.textChanged.connect(lambda text: ok.setEnabled(bool(text.strip())))
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        col.addWidget(buttons)
 
 
 class _SourceNames(QIdentityProxyModel):

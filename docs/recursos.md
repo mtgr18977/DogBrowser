@@ -39,7 +39,7 @@ O Dog Browser é feito de três apps nativos que usam o mesmo formato de dados. 
 | [Sincronização](sincronizacao.md) por pasta | ✓ | ✓ | ✓ |
 | Exportar e importar [.conf](perfis-e-conf.md) | ✓ | ✓ | ✓ |
 | Manter o app ligado a um `.conf` | ✓ | ✗ | ✓ |
-| [Perfis](perfis-e-conf.md) | ✓ | ✗ | ✗ |
+| [Perfis](perfis-e-conf.md) | ✓ | ✗ | ✓ |
 | Importar favoritos de outros navegadores | ✓ | ✗ | ✓ |
 | Histórico com busca (90 dias) | ✓ | ✓ | ✓ |
 | Lista de downloads | ✓ | ✗ os arquivos vão para a pasta Downloads | ✓ |
