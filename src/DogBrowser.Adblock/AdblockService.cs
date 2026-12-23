@@ -52,7 +52,14 @@ public sealed class AdblockService : IDisposable
     /// </summary>
     public async Task StartAsync(CancellationToken ct = default)
     {
-        await Task.Run(LoadCachedEngine, ct).ConfigureAwait(false);
+        try
+        {
+            await Task.Run(LoadCachedEngine, ct).ConfigureAwait(false);
+        }
+        catch (IOException)
+        {
+            // Another window of this profile is writing the files right now: use the lists instead.
+        }
         // Turned off: no downloads at all (the privacy notice promises it).
         if (Enabled && (Engine is null || IsStale()))
             await RefreshAsync(ct).ConfigureAwait(false);

@@ -87,7 +87,7 @@ public sealed partial class MainWindow : Window, IPageHost
         AdblockToggle.IsChecked = _s.Adblock.Enabled;
         _updates = new UpdateController(_s.Db);
         AutoUpdateToggle.IsChecked = _updates.AutoCheck;
-        if (UpdateController.IsInstalled)
+        if (UpdateController.IsInstalled && !_s.IsPrivate)
             _ = CheckForUpdateLaterAsync();
         RegisterShortcuts();
         Tree.KeyDown += Tree_KeyDown;
@@ -107,6 +107,8 @@ public sealed partial class MainWindow : Window, IPageHost
         _sync.SettingChanged += OnSyncedSettingChanged;
         _conf = new ConfController(_s, DispatcherQueue);
         _conf.SettingApplied += (key, value) => ApplyOutsideSetting(key, value);
+        if (_s.IsPrivate)
+            ShowAsPrivate();
         ShowProfileName();
         var confWarnings = TryLoadLinkedConf();
         if (confWarnings.Count > 0)
@@ -149,8 +151,9 @@ public sealed partial class MainWindow : Window, IPageHost
     {
         var page = CurrentPage;
         var source = page?.Core?.Source;
-        var ok = Content is FrameworkElement { IsLoaded: true } && Roots.Count > 0 && source is not null && source.StartsWith("https://example.com", StringComparison.Ordinal);
-        return (ok, $"roots={Roots.Count} pages={_pages.Count} source={source ?? "none"} title=\"{Current?.Title}\" adblock={(_s.Adblock.Engine is null ? "loading" : "ready")} blocked={page?.BlockedCount ?? 0}");
+        var isPrivate = page?.Core?.Profile.IsInPrivateModeEnabled ?? false;
+        var ok = isPrivate == _s.IsPrivate && Content is FrameworkElement { IsLoaded: true } && Roots.Count > 0 && source is not null && source.StartsWith("https://example.com", StringComparison.Ordinal);
+        return (ok, $"roots={Roots.Count} pages={_pages.Count} private={isPrivate} source={source ?? "none"} title=\"{Current?.Title}\" adblock={(_s.Adblock.Engine is null ? "loading" : "ready")} blocked={page?.BlockedCount ?? 0}");
     }
 
     // ---------------------------------------------------------------- opening pages
@@ -580,7 +583,7 @@ public sealed partial class MainWindow : Window, IPageHost
             {
                 var popup = new PopupWindow(features);
                 popup.Activate();
-                var popupCore = await popup.InitializeAsync(await _s.GetEnvironmentAsync());
+                var popupCore = await popup.InitializeAsync(_s);
                 _s.Downloads.Attach(popupCore);
                 e.NewWindow = popupCore;
                 e.Handled = true;
@@ -628,7 +631,7 @@ public sealed partial class MainWindow : Window, IPageHost
 
     private static readonly HashSet<string> PageCommands =
     [
-        "command-box", "close-page", "reopen", "new-trailhead", "toggle-sidebar", "search-trails",
+        "command-box", "close-page", "reopen", "new-trailhead", "private-window", "toggle-sidebar", "search-trails",
         "next-page", "previous-page", "parent-page", "shortcuts", "history", "downloads", "reader",
     ];
 
@@ -697,6 +700,7 @@ public sealed partial class MainWindow : Window, IPageHost
         Add(VirtualKey.W, VirtualKeyModifiers.Control, "close-page");
         Add(VirtualKey.T, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, "reopen");
         Add(VirtualKey.N, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, "new-trailhead");
+        Add(VirtualKey.P, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, "private-window");
         Add(VirtualKey.B, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, "toggle-sidebar");
         Add(VirtualKey.F5, VirtualKeyModifiers.None, "reload");
         Add(VirtualKey.R, VirtualKeyModifiers.Control, "reload");
@@ -728,6 +732,7 @@ public sealed partial class MainWindow : Window, IPageHost
         ("Ctrl+W  ou  clique com a rodinha", "Fechar a página"),
         ("Ctrl+Shift+T", "Reabrir a última fechada"),
         ("Ctrl+Shift+N", "Nova farejada"),
+        ("Ctrl+Shift+P", "Nova janela anônima"),
         ("Ctrl+Shift+B", "Mostrar ou esconder a barra lateral"),
         ("Delete  /  F2", "Na árvore: fechar / renomear"),
         ("Ctrl+H", "Histórico"),
@@ -769,6 +774,9 @@ public sealed partial class MainWindow : Window, IPageHost
                 break;
             case "new-trailhead":
                 _ = CreateTrailheadAsync();
+                break;
+            case "private-window":
+                StartDog("--incognito", "--profile", _s.Profile.Id);
                 break;
             case "toggle-sidebar":
                 ToggleSidebar();
@@ -1739,10 +1747,23 @@ public sealed partial class MainWindow : Window, IPageHost
     private void ShowProfileName()
     {
         var many = _s.Profiles is { All.Count: > 1 } || !_s.Profile.IsDefault;
-        ProfileText.Text = many ? $"· {_s.Profile.DisplayName}" : "";
-        ProfileText.Visibility = many ? Visibility.Visible : Visibility.Collapsed;
-        Title = many ? $"Dog Browser · {_s.Profile.Name}" : "Dog Browser";
+        ProfileText.Text = (_s.IsPrivate ? "· Anônima " : "") + (many ? $"· {_s.Profile.DisplayName}" : "");
+        ProfileText.Visibility = many || _s.IsPrivate ? Visibility.Visible : Visibility.Collapsed;
+        Title = many ? $"{_s.AppName} · {_s.Profile.Name}" : _s.AppName;
     }
+
+    /// <summary>Says what a private window is, and leaves out what belongs to the profile or to the computer.</summary>
+    private void ShowAsPrivate()
+    {
+        PrivateIcon.Visibility = Visibility.Visible;
+        EmptyTitle.Text = "Janela anônima";
+        EmptyText.Text = "Ao fechar esta janela, o Dog esquece as farejadas, o histórico, os cookies e os logins dela. "
+            + "Os arquivos baixados ficam.\n\nOs sites, a rede que você usa e o seu provedor de internet ainda podem ver o que você acessa.";
+        foreach (var item in new MenuFlyoutItemBase[] { ProfilesMenu, ConfMenu, DefaultBrowserItem, SyncItem, UpdatesSeparator, AutoUpdateToggle, CheckUpdatesItem })
+            item.Visibility = Visibility.Collapsed;
+    }
+
+    private void PrivateWindow_Click(object sender, RoutedEventArgs e) => RunCommand("private-window");
 
     private IReadOnlyList<string> TryLoadLinkedConf()
     {
@@ -1810,10 +1831,12 @@ public sealed partial class MainWindow : Window, IPageHost
     }
 
     /// <summary>Each profile runs in its own window (and process); if it is already open, Windows brings it up.</summary>
-    private static void OpenProfileWindow(string profileId)
+    private static void OpenProfileWindow(string profileId) => StartDog("--profile", profileId);
+
+    private static void StartDog(params string[] args)
     {
         if (Environment.ProcessPath is { } exe)
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { ArgumentList = { "--profile", profileId } });
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, args));
     }
 
     private async Task NewProfileAsync()
@@ -2126,13 +2149,13 @@ public sealed partial class MainWindow : Window, IPageHost
     {
         if (node is null)
         {
-            Title = "Dog Browser";
+            Title = _s.AppName;
             PageSiteText.Text = PageTitleText.Text = "";
             PageLockIcon.Visibility = PageSeparator.Visibility = PageInsecureText.Visibility = Visibility.Collapsed;
             return;
         }
         var title = string.IsNullOrWhiteSpace(node.Title) ? "" : node.Title;
-        Title = $"{(title.Length > 0 ? title : node.Url)} – Dog Browser";
+        Title = $"{(title.Length > 0 ? title : node.Url)} – {_s.AppName}";
         Uri.TryCreate(node.Url, UriKind.Absolute, out var uri);
         // Look-alike names in other scripts show as punycode (see SiteDisplay).
         var host = uri is { Host.Length: > 0 } ? SiteDisplay.Host(uri) : "";

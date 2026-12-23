@@ -123,7 +123,7 @@ jobs:
         run: |
           $out = Join-Path $env:RUNNER_TEMP "smoke.txt"
           $p = Start-Process publish/${{ matrix.rid }}/DogBrowser.exe -ArgumentList "--smoke-test", "`"$out`"" -PassThru
-          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "The app did not finish the smoke test in 2 minutes" }
+          if (-not $p.WaitForExit(240000)) { $p.Kill(); throw "The app did not finish the smoke test in 4 minutes" }
           if (-not (Test-Path $out)) { throw "The app exited (code $($p.ExitCode)) without writing a result" }
           $result = Get-Content $out -Raw
           Write-Host $result

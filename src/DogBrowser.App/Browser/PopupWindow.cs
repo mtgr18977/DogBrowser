@@ -27,9 +27,9 @@ public sealed class PopupWindow : Window
         AppWindow.SetIcon("Assets/DogBrowser.ico");
     }
 
-    public async Task<CoreWebView2> InitializeAsync(CoreWebView2Environment env)
+    public async Task<CoreWebView2> InitializeAsync(BrowserServices services)
     {
-        await _view.EnsureCoreWebView2Async(env);
+        await services.StartWebViewAsync(_view);
         var core = _view.CoreWebView2;
         // The popup has no address bar, so the title always starts with the real site: a page
         // can set any title ("Google: fazer login"), but not the host it was loaded from.

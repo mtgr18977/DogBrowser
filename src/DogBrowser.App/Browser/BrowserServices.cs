@@ -4,6 +4,7 @@ using DogBrowser.Core.Navigation;
 using DogBrowser.Core.Persistence;
 using DogBrowser.Core.Sites;
 using DogBrowser.Core.Trails;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.Web.WebView2.Core;
 
 namespace DogBrowser.App.Browser;
@@ -11,11 +12,15 @@ namespace DogBrowser.App.Browser;
 /// <summary>Everything one profile shares: the tree, site rules, the ad blocker and the WebView2 environment.</summary>
 public sealed class BrowserServices : IDisposable
 {
-    public BrowserServices(string profileDir)
+    /// <param name="isPrivate">A private window: it starts with the settings of the profile in
+    /// <paramref name="profileDir"/>, keeps everything in memory and only shares the ad-block lists.</param>
+    public BrowserServices(string profileDir, bool isPrivate = false)
     {
         ProfileDir = profileDir;
+        IsPrivate = isPrivate;
         Directory.CreateDirectory(profileDir);
-        Db = new SqliteStore(Path.Combine(profileDir, "dog.db"));
+        var db = Path.Combine(profileDir, "dog.db");
+        Db = isPrivate ? SqliteStore.Private(db) : new SqliteStore(db);
         Trails = new TrailStore(Db);
         Sites = new SiteRuleSet(Db.LoadSiteRules());
         Sites.Changed += (_, rule) => Db.SaveSiteRule(rule);
@@ -23,6 +28,8 @@ public sealed class BrowserServices : IDisposable
         Adblock = new AdblockService(Path.Combine(profileDir, "Adblock"))
         {
             Enabled = Db.GetSetting("adblock.enabled") != "false",
+            // The profile's own window keeps the lists fresh; a private one only downloads them if there are none.
+            RefreshInterval = isPrivate ? TimeSpan.MaxValue : TimeSpan.FromHours(24),
         };
         SearchTemplate = Db.GetSetting("search.template") ?? CommandParser.DefaultSearchTemplate;
         Theme = new ThemeService(Db);
@@ -39,6 +46,10 @@ public sealed class BrowserServices : IDisposable
     }
 
     public string ProfileDir { get; }
+    public bool IsPrivate { get; }
+
+    /// <summary>What window titles call the app.</summary>
+    public string AppName => IsPrivate ? "Dog Browser · Anônima" : "Dog Browser";
     public SqliteStore Db { get; }
     public TrailStore Trails { get; }
     public SiteRuleSet Sites { get; }
@@ -88,6 +99,21 @@ public sealed class BrowserServices : IDisposable
             userDataFolder: Path.Combine(ProfileDir, "WebView2"),
             options: options);
         return Environment;
+    }
+
+    /// <summary>Starts a web view of this profile. In a private window it is InPrivate: the engine keeps the
+    /// sites' data in memory, even though the profile's own window uses the same folder.</summary>
+    public async Task StartWebViewAsync(WebView2 view)
+    {
+        var env = await GetEnvironmentAsync();
+        if (!IsPrivate)
+        {
+            await view.EnsureCoreWebView2Async(env);
+            return;
+        }
+        var options = env.CreateCoreWebView2ControllerOptions();
+        options.IsInPrivateModeEnabled = true;
+        await view.EnsureCoreWebView2Async(env, options);
     }
 
     public void SetAdblockEnabled(bool enabled)
