@@ -8,6 +8,8 @@ final class DogWebView: WKWebView {
     var readerOpen = false
     /// Readability's quick check of the loaded page: the book button is brighter on articles.
     var looksReadable = false
+    /// Requests the ad blocker stopped on this page.
+    var blockedCount = 0
 }
 
 /// Avoids the retain cycle WKUserContentController would create with its handler.
@@ -94,6 +96,9 @@ final class PageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
     private func addUserScripts(to ucc: WKUserContentController) {
         ucc.addUserScript(WKUserScript(source: PageScript.source(linksInPlace: model.sites.linksInPlaceDomains),
                                        injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        if let script = model.adblock.youTubeScriptInUse {
+            ucc.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        }
         if model.youtubeH264 {
             ucc.addUserScript(WKUserScript(source: PageScript.youtubeH264, injectionTime: .atDocumentStart, forMainFrameOnly: false))
         }
@@ -155,8 +160,17 @@ final class PageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
         }
     }
 
-    func adblockChanged() {
-        for (_, wv) in liveViews { model.adblock.apply(to: wv.configuration.userContentController, url: wv.url?.absoluteString) }
+    /// The blocker has a script (YouTube's) besides its rules.
+    func adblockChanged() { siteRulesChanged() }
+
+    /// WebKit says what the rules blocked only through this private delegate method, the one Safari uses
+    /// (WKNavigationDelegatePrivate.h, since macOS 10.15). If it ever goes away, the count stays at zero.
+    @objc(_webView:contentRuleListWithIdentifier:performedAction:forURL:)
+    func webView(_ webView: WKWebView, contentRuleList identifier: String, performed action: NSObject, for url: URL) {
+        guard let wv = webView as? DogWebView, action.responds(to: NSSelectorFromString("blockedLoad")),
+              action.value(forKey: "blockedLoad") as? Bool == true else { return }
+        wv.blockedCount += 1
+        stateChanged(wv)
     }
 
     func applyAppearance() {
@@ -418,6 +432,7 @@ final class PageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
         guard let wv = webView as? DogWebView else { return }
         wv.readerOpen = false
         wv.looksReadable = false
+        wv.blockedCount = 0
         stateChanged(wv)
     }
 

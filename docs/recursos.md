@@ -26,12 +26,12 @@ O Dog Browser é feito de três apps nativos que usam o mesmo formato de dados. 
 
 | Recurso | Windows | Mac | Linux |
 |---|:-:|:-:|:-:|
-| Motor | adblock-rust | WebKit | adblock-rust |
+| Motor | adblock-rust | WebKit, com o adblock-rust para o YouTube | adblock-rust |
 | EasyList e EasyPrivacy | ✓ | ◐ as regras que o WebKit aceita | ✓ |
-| Listas do uBlock Origin | ✓ | ✗ | ✓ |
-| Anúncios dentro dos vídeos do YouTube | ✓ | ✗ | ✓ |
+| Listas do uBlock Origin | ✓ | ◐ só os scripts do YouTube | ✓ |
+| Tirar os anúncios de dentro dos vídeos do YouTube | ✓ | ✓ | ✓ |
 | Pausar por site | ✓ | ✓ | ✓ |
-| Contador de itens bloqueados | ✓ | ✗ | ✓ |
+| Contador de itens bloqueados | ✓ | ✓ | ✓ |
 
 ## Dados e configurações
 

@@ -21,6 +21,17 @@ sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD/" Resources/Info.plist >
 mkdir -p "$APP/Contents/Resources/Reader"
 cp ../src/DogBrowser.App/Browser/Reader/{Readability,Readability-readerable,reader}.js \
   ../src/DogBrowser.App/Browser/Reader/LICENSE-Readability.md "$APP/Contents/Resources/Reader/"
+# The YouTube scripts: adblock-rust (cargo build in native/dogblock) and uBlock Origin's scriptlets (tools/build-scriptlets.mjs).
+# Without them the app still builds, and YouTube keeps its video ads.
+DOGBLOCK=../native/dogblock/target/libdogblock.dylib
+if [[ -f "$DOGBLOCK" && -f ../build/scriptlets.json ]]; then
+  mkdir -p "$APP/Contents/Frameworks" "$APP/Contents/Resources/Adblock"
+  cp "$DOGBLOCK" "$APP/Contents/Frameworks/"
+  cp ../build/scriptlets.json "$APP/Contents/Resources/Adblock/"
+  cp Resources/terceiros.txt "$APP/Contents/Resources/"
+else
+  echo "warning: no libdogblock.dylib or scriptlets.json, building without the YouTube scripts" >&2
+fi
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
 # App icon from the 1024 px PNG.
@@ -33,9 +44,15 @@ done
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 
 if [[ -n "${MACOS_SIGN_IDENTITY:-}" ]]; then
+  for lib in "$APP"/Contents/Frameworks/*.dylib; do
+    [[ -f "$lib" ]] && codesign --force --options runtime --timestamp --sign "$MACOS_SIGN_IDENTITY" "$lib"
+  done
   codesign --force --options runtime --timestamp --entitlements Resources/DogBrowser.entitlements \
     --sign "$MACOS_SIGN_IDENTITY" "$APP"
 else
+  for lib in "$APP"/Contents/Frameworks/*.dylib; do
+    [[ -f "$lib" ]] && codesign --force --sign - "$lib"
+  done
   codesign --force --sign - --entitlements Resources/DogBrowser.entitlements "$APP"
 fi
 codesign --verify --strict --verbose=2 "$APP"

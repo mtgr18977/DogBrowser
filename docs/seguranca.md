@@ -18,7 +18,7 @@ O motor das páginas é o do Edge (WebView2) no Windows, o do Safari (WebKit) no
 | Atualização confere tamanho e SHA-256 | ✓ | ✓ | ✓ | O instalador só roda se for exatamente o arquivo publicado no GitHub. Sem o SHA-256 do GitHub, não atualiza |
 | Sync e importação só aceitam endereços web | ✓ | ✓ | ✓ | Um arquivo na pasta do Drive ou um Markdown não planta `file://` nem `javascript:` na árvore |
 | Modelo de busca precisa ser `http(s)` com `{0}` | ✓ | ✓ | ✓ | Um modelo inválido vindo do `.conf` ou do sync volta para o DuckDuckGo em vez de travar a caixa de endereço |
-| Scriptlets e recursos neutros do uBlock Origin de uma versão fixa | ✓ | — | ✓ | O CI usa uma tag revisada (`UBO_TAG` no workflow), não o que estiver no `main` do projeto, e o app não baixa outra |
+| Scriptlets e recursos neutros do uBlock Origin de uma versão fixa | ✓ | ✓ | ✓ | O CI usa uma tag revisada (`UBO_TAG` no workflow), não o que estiver no `main` do projeto, e o app não baixa outra |
 | Desinstalador só apaga uma pasta chamada "Dog Browser" | ✓ | — | — | Se alguém instalou numa pasta própria, ela não é apagada inteira |
 | Só a página na tela usa atalhos e `window.close()` | ✓ | — | ✓ (uma página só fecha a si mesma) | Uma página em segundo plano não fecha nem troca a página que você está lendo |
 | Avisos (`alert`, `confirm`, `prompt`) só da página na tela, com opção de silenciar | — (do WebView2) | ✓ | ✓ | Uma página em loop de `alert()` não trava o navegador |

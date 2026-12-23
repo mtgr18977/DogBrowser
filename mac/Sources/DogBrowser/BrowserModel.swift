@@ -68,6 +68,7 @@ final class BrowserModel: ObservableObject {
     @Published var progress: Double = 0
     @Published var readerOpen = false
     @Published var looksReadable = false
+    @Published var blockedCount = 0
 
     private var saveStateWork: DispatchWorkItem?
     private var toastWork: DispatchWorkItem?
@@ -223,6 +224,7 @@ final class BrowserModel: ObservableObject {
         progress = wv?.estimatedProgress ?? 0
         readerOpen = wv?.readerOpen ?? false
         looksReadable = wv?.looksReadable ?? false
+        blockedCount = wv?.blockedCount ?? 0
     }
 
     private func scheduleSaveState() {

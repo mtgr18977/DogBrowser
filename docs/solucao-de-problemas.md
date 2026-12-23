@@ -22,7 +22,7 @@ Quer ter certeza de que o arquivo baixado é o publicado? Veja [Conferir o arqui
 | Cada clique num web app cria uma página nova | Ligue [links no lugar](farejadas.md#regras-por-site) para o site |
 | A janela de login não abre | O Dog só abre janelas a partir de um clique ou de uma tecla. Clique de novo no botão de login |
 | O Google diz que o navegador não é seguro | Tente entrar pela página do serviço, por exemplo `mail.google.com`. O Google às vezes recusa navegadores fora da lista dele |
-| Anúncios nos vídeos do YouTube | No Windows, use Menu > **Atualizar listas de bloqueio** e recarregue a página. No Mac eles ainda passam: veja [o que muda no Mac](macos.md#o-que-muda-no-mac) |
+| Anúncios nos vídeos do YouTube | No Windows, use Menu > **Atualizar listas de bloqueio**; no Mac, Ajustes > Navegação > **Atualizar listas agora**. Depois recarregue a página |
 | No Mac, o YouTube não passa de 1080p | Desligue **Ajustes > Navegação > Vídeos do YouTube em H.264** |
 | Netflix ou Spotify não tocam no Linux | Falta o Widevine, ou ele está velho. Menu > **Netflix, Spotify e DRM…** mostra se o Dog o encontrou; veja [como instalar](linux.md#netflix-spotify-e-drm) |
 

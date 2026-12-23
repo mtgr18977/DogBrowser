@@ -7,8 +7,7 @@ Atualizada em 23/12/2026, na versão v0.1.71.
 | Parte | Itens |
 |---|:-:|
 | [Assinatura](#assinatura) | 3 |
-| [Testar em máquinas reais](#testar-em-máquinas-reais) | 12 |
-| [Mac](#mac) | 2 |
+| [Testar em máquinas reais](#testar-em-máquinas-reais) | 13 |
 | [Segurança](#segurança) | 1 |
 
 **Esforço** é uma estimativa: *pequeno* cabe em um PR com outros itens, *médio* pede um PR só dele, *grande* pede mais de um PR ou um estudo antes.
@@ -41,15 +40,7 @@ O CI compila, instala e abre os três apps, mas não tem conta do Google, placa 
 | T10 | Linux | Compartilhar uma tela e uma janela numa chamada do Google Meet, no Hyprland | O seletor do sistema abre, e quem está na chamada vê a imagem |
 | T11 | Linux | [Instalar o Widevine](linux.md#netflix-spotify-e-drm) e tocar algo na Netflix e no Spotify | O vídeo e a música tocam |
 | T12 | Linux | Entrar num site, guardar a senha, sair e entrar de novo | O Dog pergunta se guarda e, depois, se preenche |
-
-## Mac
-
-O app do Mac é o que está mais longe do Windows.
-
-| # | Tarefa | Hoje | Esforço |
-|---|---|---|---|
-| M10 | Contador de itens bloqueados | Não existe. O WebKit não avisa o app do que bloqueou, então é preciso estudar | Grande |
-| M11 | Bloquear anúncios dentro dos vídeos do YouTube | Ainda passam. O WebKit não roda os scriptlets das listas, então é preciso estudar | Grande |
+| T13 | Mac | Ver vídeos do YouTube que costumam ter anúncio | Os vídeos começam direto, sem anúncio |
 
 ## Segurança
 
