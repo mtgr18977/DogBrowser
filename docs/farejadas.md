@@ -54,13 +54,13 @@ Clique direito numa página da árvore mostra as regras do site dela. No Mac, el
 | Links ficam na mesma página em *site* | Cliques comuns ficam na mesma página |
 | Pausar bloqueador em *site* | O bloqueador de anúncios não age neste site |
 
-Há também uma política de popups por site. No Mac ela está no mesmo escudo (**Janelas novas**). No Windows e no Linux, por enquanto, só se muda pelo [arquivo .conf](perfis-e-conf.md):
+Há também uma política de popups por site. No Linux ela está no mesmo menu (**Janelas novas em** *site*), e no Mac, no escudo (**Janelas novas**). No Windows, por enquanto, só se muda pelo [arquivo .conf](perfis-e-conf.md):
 
-| Política | Efeito |
-|---|---|
-| Automática (padrão) | Janelas com tamanho e janelas de login viram popup; o resto vira página |
-| `popups_como_pagina` | Toda janela nova entra na árvore |
-| `popups_sempre` | Toda janela nova abre como popup temporário |
+| No menu | No `.conf` | Efeito |
+|---|---|---|
+| Automático (padrão) | | Janelas com tamanho e janelas de login viram popup; o resto vira página |
+| Sempre como página | `popups_como_pagina` | Toda janela nova entra na árvore |
+| Sempre como janela | `popups_sempre` | Toda janela nova abre como popup temporário |
 
 Os popups mantêm a ligação com a página que os abriu (`window.opener`), então logins OAuth (Google, Claude, Fastmail) devolvem o resultado e o popup fecha sozinho.
 

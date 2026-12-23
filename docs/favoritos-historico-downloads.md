@@ -23,7 +23,7 @@ Os favoritos entram numa farejada nova: pastas viram pastas e links viram págin
 | Ação | Onde |
 |---|---|
 | Exportar uma página e tudo abaixo dela | Clique direito > Copiar como Markdown (Windows e Linux) |
-| Importar uma lista | Copie a lista e use Menu > Importar farejada (Markdown da área de transferência) (Windows) |
+| Importar uma lista | Copie a lista e use Menu > Importar farejada (Markdown da área de transferência) (Windows e Linux) |
 
 Itens com link viram páginas; itens sem link viram pastas.
 

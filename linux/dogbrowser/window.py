@@ -34,10 +34,10 @@ from PySide6.QtWidgets import (
 )  # fmt: skip
 
 from . import __version__, services
-from .core import bookmarks, conf, stamp
+from .core import bookmarks, conf, markdown, stamp
 from .core.appearance import ACCENTS, THEMES
 from .core.router import Action, Origin, Request, Router
-from .core.sites import SiteRule, SiteRules
+from .core.sites import PopupPolicy, SiteRule, SiteRules
 from .core.store import Store
 from .core.trails import Kind, Node, TrailStore
 from .core.urls import (
@@ -79,6 +79,12 @@ SHORTCUTS = [
     ("Shift+clique", "Abrir o link ao lado da página atual"),
     ("Alt+clique", "Abrir de novo, mesmo que já esteja aberto"),
 ]
+
+POPUP_POLICIES = {
+    PopupPolicy.AUTO: "Automático",
+    PopupPolicy.ALWAYS_PAGE: "Sempre como página",
+    PopupPolicy.ALWAYS_POPUP: "Sempre como janela",
+}
 
 _P = QWebEnginePermission.PermissionType
 _PERMISSIONS = {
@@ -602,6 +608,7 @@ class MainWindow(QMainWindow):
         if self._devtools and self._devtools.property("node") == view.node_id:
             self.toggle_devtools()
         self.pages.removeWidget(view)
+        view.dropped = True
         view.blockSignals(True)
         view.deleteLater()
 
@@ -916,7 +923,9 @@ class MainWindow(QMainWindow):
         if node.url:
             menu.addAction("Copiar endereço", lambda: QApplication.clipboard().setText(node.url))
             menu.addAction("Editar endereço…", lambda: self._edit_address(node))
-        menu.addAction("Copiar como Markdown", lambda: QApplication.clipboard().setText(self._markdown(node)))
+        menu.addAction(
+            "Copiar como Markdown", lambda: QApplication.clipboard().setText(markdown.export(self.trails, node))
+        )
         if node.kind == Kind.FOLDER:
             menu.addAction(
                 "Nova farejada aqui", lambda: self._new_named(self.trails.create_trailhead("Nova farejada", id))
@@ -938,6 +947,13 @@ class MainWindow(QMainWindow):
             if self.view and host_of(self.view.address) == host:
                 self.reload()
 
+        windows = menu.addMenu(f"Janelas novas em {host}")
+        choices = QActionGroup(windows)
+        for policy, name in POPUP_POLICIES.items():
+            a = windows.addAction(name, lambda p=policy: change(popup_policy=p))
+            a.setCheckable(True)
+            a.setChecked(rule.popup_policy == policy)
+            choices.addAction(a)
         links = menu.addAction(
             f"Links ficam na mesma página em {host}", lambda: change(links_in_place=not rule.links_in_place)
         )
@@ -970,6 +986,7 @@ class MainWindow(QMainWindow):
         menu.addAction("Nova farejada", self.new_trailhead)
         menu.addAction("Nova pasta", lambda: self._new_named(self.trails.create_folder("Nova pasta")))
         menu.addAction("Importar favoritos…", self._import_bookmarks)
+        menu.addAction("Importar farejada (Markdown da área de transferência)", self.import_markdown)
         menu.addSeparator()
         look = menu.addMenu("Aparência")
         modes, colors = QActionGroup(menu), QActionGroup(menu)
@@ -1032,18 +1049,6 @@ class MainWindow(QMainWindow):
             self.trails.update_page(node.id, url=url)
             if view := self.pool.get(node.id):
                 view.open(url)
-
-    def _markdown(self, node: Node) -> str:
-        lines = []
-
-        def walk(n: Node, depth: int) -> None:
-            title = n.display_title.replace("[", "\\[").replace("]", "\\]")
-            lines.append("  " * depth + (f"- [{title}](<{n.url}>)" if n.url else f"- {title}"))
-            for child in self.trails.children(n.id):
-                walk(child, depth + 1)
-
-        walk(node, 0)
-        return "\n".join(lines) + "\n"
 
     # ---- settings ----
 
@@ -1170,7 +1175,7 @@ class MainWindow(QMainWindow):
         self.store.save_site_rule(rule)
         self.conf_link.changed()
 
-    # ---- bookmarks ----
+    # ---- bringing pages in ----
 
     def _import_bookmarks(self) -> None:
         config = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.GenericConfigLocation)
@@ -1196,14 +1201,20 @@ class MainWindow(QMainWindow):
         except (OSError, ValueError) as e:
             QMessageBox.warning(self, "Importar favoritos", f"Não deu para ler os favoritos: {e}")
             return
-        head = bookmarks.add_to_tree(self.trails, found, title)
-        if head is None:
+        if not (head := bookmarks.add_to_tree(self.trails, found, title)):
             QMessageBox.information(self, "Importar favoritos", "Não há nenhum link nesse arquivo.")
             return
         self.tree_model.expanded = expanded | {head.id}  # its folders start closed
         self.select(head.id)
         links = sum(b.links for b in found)
         self.notify("1 favorito importado." if links == 1 else f"{links} favoritos importados.")
+
+    def import_markdown(self) -> None:
+        if head := markdown.add_to_tree(self.trails, QApplication.clipboard().text(), "Importada"):
+            self.select(head.id)
+            self.notify("Lista importada numa farejada nova.")
+        else:
+            self.notify("Não há uma lista em Markdown na área de transferência. Copie a lista e tente de novo.")
 
     def _make_default(self) -> None:
         ok = services.make_default_browser()

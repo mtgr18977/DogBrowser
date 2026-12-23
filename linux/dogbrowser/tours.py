@@ -15,9 +15,10 @@ from pathlib import Path
 
 from PySide6.QtCore import QCoreApplication, QObject, QPoint, Qt, QTimer
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMenu
 
 from .adblock import Engine
+from .core.sites import PopupPolicy, SiteRule
 from .core.trails import Kind
 from .web import Popup
 
@@ -211,6 +212,19 @@ def _smoke(window, notes: list[str]) -> Generator:
     window.open_url(base + "/levain")
     assert window.current_id == child, "um endereço já aberto deveria só ganhar foco"
     notes.append("farejadas: filha, target=_blank, fechar, reabrir e focar a que já existe")
+
+    QApplication.clipboard().setText(f"- [Massa]({base}/massa)\n  - Notas\n")
+    window.import_markdown()
+    imported = window.current
+    assert [n.title for n in window.trails.descendants(imported.id)] == ["Massa", "Notas"], "importar Markdown"
+    window.trails.delete(imported.id)
+    menu = QMenu(window)
+    window._site_actions(menu, "127.0.0.1")
+    always_page = next(a.menu() for a in menu.actions() if a.menu()).actions()[1]
+    always_page.trigger()
+    assert window.sites.rule_for(base).popup_policy == PopupPolicy.ALWAYS_PAGE, "janelas novas por site"
+    window.sites.set(SiteRule("127.0.0.1"))
+    notes.append("importar Markdown e janelas novas por site")
 
     window.open_url(base + "/insistente")
     yield _loaded(window, "Página insistente")
