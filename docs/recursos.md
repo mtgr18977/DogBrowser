@@ -42,6 +42,7 @@ O Dog Browser é feito de três apps nativos que usam o mesmo formato de dados. 
 | [Perfis](perfis-e-conf.md) | ✓ | ✗ | ✓ |
 | Importar favoritos de outros navegadores | ✓ | ✗ | ✓ |
 | Histórico com busca (90 dias) | ✓ | ✓ | ✓ |
+| [Janela anônima](janela-anonima.md) | ✗ | ✗ | ✓ |
 | Lista de downloads | ✓ | ✗ os arquivos vão para a pasta Downloads | ✓ |
 | Temas e 6 cores de destaque | ✓ | ✓ | ✓ |
 

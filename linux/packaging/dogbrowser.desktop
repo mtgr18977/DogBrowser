@@ -11,3 +11,8 @@ StartupWMClass=dogbrowser
 Categories=Network;WebBrowser;
 Keywords=web;internet;navegador;browser;
 MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
+Actions=private;
+
+[Desktop Action private]
+Name=Nova janela anônima
+Exec=dogbrowser --incognito

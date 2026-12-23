@@ -39,6 +39,7 @@ O Windows é a referência das outras páginas: quando algo é diferente no Mac 
 
 | Página | O que explica |
 |---|---|
+| [Janela anônima](janela-anonima.md) | Navegar sem deixar nada guardado no computador |
 | [Privacidade](privacidade.md) | Com quem o Dog conversa (quase ninguém) |
 | [Segurança](seguranca.md) | O que o Dog bloqueia por você e o que ainda depende de você |
 | [Licença, créditos e referências](licenca-e-creditos.md) | MIT, licenças de terceiros e o que inspirou o projeto |

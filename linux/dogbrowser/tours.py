@@ -14,14 +14,14 @@ import traceback
 from collections.abc import Generator
 from pathlib import Path
 
-from PySide6.QtCore import QCoreApplication, QObject, QPoint, Qt, QTimer
+from PySide6.QtCore import QCoreApplication, QObject, QPoint, QProcess, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMenu
 
 from .adblock import Engine
 from .core.sites import PopupPolicy, SiteRule
 from .core.trails import Kind
-from .services import delete_profile, profile_lock
+from .services import delete_profile, profile_lock, relaunch
 from .web import Popup
 
 _CSS = """
@@ -42,6 +42,7 @@ _PAGES = {
     "/docs": ("Documentação do projeto", ""),
     "/insistente": ("Página insistente", "<script>window.open('/caixa', 'x', 'width=400,height=300')</script>"),
     "/caixa": ("Caixa de entrada", ""),
+    "/segredo-anonimo": ("segredo-anonimo", "<script>document.cookie='nota=segredo-anonimo;max-age=9999';localStorage.nota='segredo-anonimo'</script>"),
 }  # fmt: skip
 
 
@@ -201,6 +202,46 @@ def _profile_steps(window) -> Generator:
     window._show_profile()
 
 
+_SECRET = "segredo-anonimo"  # in the address, title, cookie and storage of a page that must leave no trace
+
+
+def _private_steps(window) -> Generator:
+    """Opens a private window for real, with this one open, and looks for anything it left on disk."""
+    folder = window.profiles.data_root
+    window.store.set("search.template", "https://busca.example/?q={0}")
+    result = folder / "anonima.txt"
+    process = QProcess(window)
+    process.setProcessChannelMode(QProcess.ProcessChannelMode.ForwardedChannels)
+    program, args = relaunch(window.profiles, window.profile, private=True)
+    process.start(program, [*args, "--smoke-test", str(result)])
+    yield lambda: process.state() == QProcess.ProcessState.NotRunning
+    text = result.read_text("utf-8")
+    assert text.startswith("ok\n"), text
+    traces = [
+        str(f)
+        for root in {folder, window.profiles.cache_root}
+        for f in root.rglob("*")
+        if f.is_file() and (_SECRET in f.name or _SECRET.encode() in f.read_bytes())
+    ]
+    assert not traces, f"a janela anônima deixou rastros: {traces}"
+
+
+def _private_smoke(window, notes: list[str]) -> Generator:
+    assert window.web.profile.isOffTheRecord() and window.windowTitle().endswith("Dog Browser · Anônima")
+    assert window.store.get("search.template") == "https://busca.example/?q={0}", (
+        "não trouxe as configurações do perfil"
+    )
+    assert not window.store.get("sync.folder") and not window.store.history() and not window.trails.open_pages()
+    window.open_url(f"{_serve()}/{_SECRET}")
+    yield _loaded(window, _SECRET)
+    js = _Js(window.view, "document.cookie + ' ' + localStorage.nota")
+    yield js
+    assert js.value == f"nota={_SECRET} {_SECRET}", js.value
+    yield 1
+    assert len(window.store.history()) == 1
+    notes.append("janela anônima: configurações do perfil, dados só na memória")
+
+
 def _popups() -> list[Popup]:
     return [w for w in QApplication.topLevelWidgets() if isinstance(w, Popup)]
 
@@ -263,6 +304,9 @@ def _smoke(window, notes: list[str]) -> Generator:
 
     yield from _profile_steps(window)
     notes.append("perfil novo na sua janela, com dados próprios, e apagado depois de fechar")
+
+    yield from _private_steps(window)
+    notes.append("janela anônima no seu processo, sem deixar rastros no disco")
 
     window.open_url(base + "/insistente")
     yield _loaded(window, "Página insistente")
@@ -396,5 +440,6 @@ def start(window, smoke_file: str | None, screenshot_dir: str | None) -> None:
         elif error:
             print(error)
 
-    steps = _smoke(window, notes) if smoke_file else _tour(window, Path(screenshot_dir))
+    smoke = _private_smoke if window.private else _smoke
+    steps = smoke(window, notes) if smoke_file else _tour(window, Path(screenshot_dir))
     _Runner(steps, finished, window)
