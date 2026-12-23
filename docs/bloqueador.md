@@ -2,7 +2,7 @@
 
 O Dog bloqueia anúncios e rastreadores sem extensão. O motor é o [adblock-rust](https://github.com/brave/adblock-rust), o mesmo do navegador Brave, compilado numa biblioteca própria ([`native/dogblock`](../native/dogblock)): `dogblock.dll` no Windows e `libdogblock.so` no Linux.
 
-Esta página descreve o Windows e o Linux, que usam o mesmo motor e as mesmas listas. O Mac usa o content blocker do WebKit, com o EasyList e o EasyPrivacy, e não tira os anúncios de dentro dos vídeos do YouTube: veja [Como o bloqueador funciona no Mac](macos.md#como-o-bloqueador-funciona-no-mac).
+Esta página descreve o Windows e o Linux, que usam o mesmo motor e as mesmas listas. O Mac usa o content blocker do WebKit, com o EasyList e o EasyPrivacy, e recorre ao adblock-rust só para os vídeos do YouTube: veja [Como o bloqueador funciona no Mac](macos.md#como-o-bloqueador-funciona-no-mac).
 
 ## Como funciona
 
@@ -10,7 +10,7 @@ Esta página descreve o Windows e o Linux, que usam o mesmo motor e as mesmas li
 2. **Filtros cosméticos** escondem os espaços onde os anúncios estariam. O CSS entra por uma folha de estilo construída pelo script da página, que a política de segurança (CSP) dos sites não bloqueia.
 3. **Scriptlets** são pequenos scripts que rodam dentro da página para neutralizar anúncios que não dá para bloquear pela rede. São eles que tiram os **anúncios de vídeo do YouTube**.
 
-O contador no rodapé mostra quantas requisições foram bloqueadas na página atual.
+O contador no rodapé (no Mac, ao lado do escudo na barra de ferramentas) mostra quantas requisições foram bloqueadas na página atual.
 
 ## Listas usadas
 

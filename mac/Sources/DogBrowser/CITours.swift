@@ -56,6 +56,7 @@ struct SmokeTest {
                 if let server = LaunchOptions.value(after: "--smoke-server") { try await checkDownloads(server, log: &log) }
                 try await checkConfLink(log: &log)
                 try await checkProfiles(log: &log)
+                try await checkAdblock(log: &log)
                 // The rows the sidebar shows.
                 log.append("sidebar: " + model.rows.map { String(repeating: "  ", count: $0.depth) + $0.title }.joined(separator: " | "))
                 log.append(try await checkPrivateWindow(normalPage: first.id))
@@ -179,6 +180,30 @@ extension SmokeTest {
 }
 
 extension SmokeTest {
+    /// WebKit blocks an ad and tells the app; YouTube's page loses its ads and nothing else.
+    private func checkAdblock(log: inout [String]) async throws {
+        let adblock = model.adblock
+        try await waitFor(seconds: 90, "the filter lists") { adblock.ruleList != nil && adblock.youTubeScriptInUse != nil }
+        guard let wv = model.pages.shownView else { throw Failed(what: "no page is shown") }
+        wv.loadHTMLString(#"<title>Notícias</title><script src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"></script>"#,
+                          baseURL: URL(string: "https://news.example.org/"))
+        try await waitFor(seconds: 20, "the counter of blocked items") { model.blockedCount > 0 }
+        let blocked = model.blockedCount
+
+        let video = #"{"adPlacements":[{"ad":1}],"playerAds":[{"ad":1}],"adSlots":[{"ad":1}],"videoDetails":{"title":"Caramelo"}}"#
+        for host in ["www.youtube.com", "www.youtube-nocookie.com"] {
+            wv.loadHTMLString("<title>Vídeo</title><script>var ytInitialPlayerResponse = \(video);</script>", baseURL: URL(string: "https://\(host)/watch?v=x"))
+            try await Task.sleep(nanoseconds: 500_000_000)
+            try await waitFor(seconds: 20, "the YouTube page") { !wv.isLoading && wv.url?.host == host }
+            let left = try await wv.evaluateJavaScript("""
+                [ytInitialPlayerResponse.adPlacements, ytInitialPlayerResponse.playerAds, ytInitialPlayerResponse.adSlots].filter(x => x !== undefined).length
+                    + ' ' + ytInitialPlayerResponse.videoDetails.title
+                """) as? String
+            guard left == "0 Caramelo" else { throw Failed(what: "\(host) kept its ads: \(left ?? "nothing")") }
+        }
+        log.append("ad blocker: ok (\(blocked) blocked and counted, YouTube without ads)")
+    }
+
     /// The linked .conf changes with the settings, and the settings with it.
     private func checkConfLink(log: inout [String]) async throws {
         let file = model.dataDir.appendingPathComponent("conf/dog.conf")

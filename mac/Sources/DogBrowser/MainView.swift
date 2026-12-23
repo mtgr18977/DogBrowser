@@ -215,9 +215,13 @@ struct SiteMenu: View {
     var body: some View {
         let rule = model.currentSiteRule
         let host = UrlNormalizer.hostOf(model.pageUrl)
+        let on = model.adblock.enabled && !rule.adblockPaused
         Menu {
             if let host {
                 Text(host)
+                if on {
+                    Text(model.blockedCount == 1 ? "1 item bloqueado nesta página" : "\(model.blockedCount) itens bloqueados nesta página")
+                }
                 Toggle("Bloqueador ativo neste site", isOn: Binding(
                     get: { !rule.adblockPaused },
                     set: { on in model.updateCurrentSite { $0.adblockPaused = !on } }))
@@ -236,9 +240,13 @@ struct SiteMenu: View {
                 Text("Abra uma página para ver as opções do site")
             }
         } label: {
-            Image(systemName: model.adblock.enabled && !rule.adblockPaused ? "shield.lefthalf.filled" : "shield.slash")
+            if on && model.blockedCount > 0 {
+                Label("\(model.blockedCount)", systemImage: "shield.lefthalf.filled").labelStyle(.titleAndIcon)
+            } else {
+                Image(systemName: on ? "shield.lefthalf.filled" : "shield.slash")
+            }
         }
-        .help("Opções deste site")
+        .help(on ? "Itens bloqueados nesta página e opções do site" : "Opções deste site")
     }
 }
 

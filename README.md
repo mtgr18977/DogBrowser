@@ -13,7 +13,7 @@ Um navegador sem abas para Windows, macOS e Linux. Tudo o que você abre fica nu
 | Recurso | O que você ganha |
 |---|---|
 | [Farejadas](docs/farejadas.md) | Uma árvore de páginas no lugar das abas. Dá para nomear, arrumar, buscar e reabrir o que foi fechado nos últimos 30 dias |
-| [Bloqueador de anúncios](docs/bloqueador.md) | Bloqueia anúncios e rastreadores sem extensão, com o EasyList e o EasyPrivacy. No Windows e no Linux, também com as listas do uBlock Origin |
+| [Bloqueador de anúncios](docs/bloqueador.md) | Bloqueia anúncios e rastreadores sem extensão, com o EasyList e o EasyPrivacy, e tira os anúncios dos vídeos do YouTube. No Windows e no Linux, usa também as listas do uBlock Origin nos outros sites |
 | [Web apps](docs/farejadas.md#web-apps-links-no-lugar) | Gmail, Google Docs, YouTube, Fastmail e Claude funcionam como apps: os cliques ficam na mesma página |
 | [Modo de leitura](docs/modo-de-leitura.md) | `F9` mostra só o texto do artigo, com tema, fonte, tamanho e largura ajustáveis (Windows e Linux) |
 | [Temas](docs/temas.md) | Claro, escuro ou igual ao sistema, com 6 cores de destaque |
@@ -87,7 +87,7 @@ São três apps nativos no mesmo repositório, com o mesmo formato de dados:
 | `src/` | Windows: C#, .NET 10, WinUI 3 e WebView2 |
 | `mac/` | macOS: Swift, SwiftUI e WebKit |
 | `linux/` | Linux: Python, Qt 6 e Qt WebEngine |
-| `native/dogblock` | Bloqueador do Windows e do Linux: Rust, sobre o adblock-rust da Brave |
+| `native/dogblock` | Motor do bloqueador (no Mac, só para o YouTube): Rust, sobre o adblock-rust da Brave |
 
 [Compilar e contribuir](docs/compilar-e-contribuir.md) tem os pré-requisitos, os comandos e os testes. [Arquitetura](docs/arquitetura.md) explica como as peças se encaixam. O que vem a seguir está no [TODO](docs/todo.md). Bugs e ideias vão nas [issues](https://github.com/mtgr18977/DogBrowser/issues).
 

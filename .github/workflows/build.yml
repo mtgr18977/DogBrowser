@@ -235,15 +235,36 @@ jobs:
         run: |
           sw_vers
           swift --version
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: native/dogblock
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the ad-block library and uBlock Origin scriptlets (YouTube)
+        run: |
+          mac/scripts/build-dogblock.sh
+          git clone --depth 1 --branch "$UBO_TAG" --filter=blob:none --sparse https://github.com/gorhill/uBlock.git "$RUNNER_TEMP/ublock"
+          test "$(git -C "$RUNNER_TEMP/ublock" rev-parse HEAD)" = "$UBO_COMMIT" || { echo "uBlock tag $UBO_TAG moved"; exit 1; }
+          git -C "$RUNNER_TEMP/ublock" sparse-checkout set src/js/resources src/web_accessible_resources
+          mkdir -p build
+          node tools/build-scriptlets.mjs "$RUNNER_TEMP/ublock" build/scriptlets.json
       - name: Download real filter lists for the WebKit compile test
         run: |
           mkdir -p lists
           curl -fsSL -o lists/easylist.txt https://easylist.to/easylist/easylist.txt
           curl -fsSL -o lists/easyprivacy.txt https://easylist.to/easylist/easyprivacy.txt
+          curl -fsSL -o lists/filters.txt https://ublockorigin.github.io/uAssets/filters/filters.txt
+          curl -fsSL -o lists/quick-fixes.txt https://ublockorigin.github.io/uAssets/filters/quick-fixes.txt
       - name: Tests (core, sync with Windows files, ad-block rules compiled by WebKit)
         working-directory: mac
         env:
           DOG_LISTS_DIR: ${{ github.workspace }}/lists
+          DOG_BLOCK_LIB: ${{ github.workspace }}/native/dogblock/target/libdogblock.dylib
+          DOG_SCRIPTLETS: ${{ github.workspace }}/build/scriptlets.json
           DOG_BENCH_OUT: ${{ github.workspace }}/mac-bench.txt
         run: |
           swift test

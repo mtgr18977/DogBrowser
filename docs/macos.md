@@ -33,7 +33,8 @@ Um mesmo perfil pode ser usado nos dois sistemas: ligue a sincronização no Win
 |---|---|---|
 | Motor | WebView2 (Chromium) | WebKit (Safari) |
 | Bloqueador | adblock-rust, com scriptlets do uBlock Origin | regras de content blocker do WebKit, geradas do EasyList e do EasyPrivacy |
-| Anúncios dentro dos vídeos do YouTube | bloqueados (scriptlets) | ainda passam: o content blocker do WebKit não roda scripts |
+| Anúncios dentro dos vídeos do YouTube | bloqueados (scriptlets) | bloqueados (os mesmos scriptlets, só no YouTube) |
+| Contador de itens bloqueados | no rodapé | no escudo da barra de ferramentas |
 | Fundo translúcido | Mica | a barra lateral do macOS, sempre translúcida |
 | Perfis | sim | sim, com o macOS 14 Sonoma ou mais novo |
 | Painel de downloads | `Ctrl+J` | `⌥⌘L`, como no Safari |
@@ -66,7 +67,15 @@ Desligue a opção se quiser 4K. A mudança vale ao recarregar a página do YouT
 
 O WebKit não deixa o app olhar cada requisição, como o WebView2 deixa no Windows. Em vez disso, ele aceita uma lista de regras em JSON, compila uma vez e bloqueia sozinho, sem custo por página. O Dog baixa o EasyList e o EasyPrivacy, converte as regras que o WebKit entende (bloqueio de endereços, exceções `@@`, ocultar elementos com `##`) e deixa de fora as que ele não sabe fazer (expressões regulares, `$redirect`, `$csp`, scriptlets). O CI compila as listas reais no WebKit a cada build, porque uma única regra recusada derrubaria a lista inteira.
 
-As listas são atualizadas a cada 4 dias. Dá para atualizar na hora em Ajustes > Navegação, e pausar por site no escudo da barra de ferramentas.
+O número ao lado do escudo, na barra de ferramentas, diz quantos itens foram bloqueados na página. O WebKit só avisa disso por uma função interna, a mesma que o Safari usa. Se a Apple a tirar um dia, o número some e o bloqueio continua.
+
+### Anúncios nos vídeos do YouTube
+
+O YouTube manda os anúncios junto com os dados do vídeo, então não há um endereço para bloquear. O que os tira são os scriptlets do uBlock Origin, que limpam esses dados antes de o player ler. Para isso o app traz o adblock-rust, o motor do Windows e do Linux. Uma vez por dia ele lê as listas do uBlock Origin e separa os scripts de cada endereço do YouTube. Os scripts rodam só ali, inclusive em vídeos do YouTube dentro de outros sites.
+
+Quando o YouTube muda, os anúncios podem voltar até o uBlock Origin se ajustar. Para pausar, use o escudo com o YouTube aberto e recarregue.
+
+O EasyList e o EasyPrivacy são atualizados a cada 4 dias. Dá para atualizar na hora em Ajustes > Navegação, e pausar por site no escudo da barra de ferramentas.
 
 ## Assinatura
 
@@ -94,5 +103,7 @@ swift run DogBrowser               # roda direto, sem empacotar
 scripts/build-app.sh 0.1.0         # "dist/Dog Browser.app", universal
 scripts/make-dmg.sh 0.1.0          # dist/DogBrowser-0.1.0-macOS.dmg
 ```
+
+Para o app sair com os scripts do YouTube, rode antes `scripts/build-dogblock.sh` (precisa do Rust) e gere o `build/scriptlets.json` como em [Compilar e contribuir](compilar-e-contribuir.md#scriptlets-e-recursos-do-bloqueador-opcional). Sem isso, o app funciona, mas os anúncios dos vídeos voltam.
 
 O projeto é um pacote Swift com três alvos: `DogCore` (árvore, SQLite, sync, `.conf`, regras de site, conversão do bloqueador, tudo testado), `DogBrowser` (o app SwiftUI) e `DogCoreTests`.

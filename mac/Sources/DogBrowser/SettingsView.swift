@@ -107,9 +107,10 @@ private struct BrowsingSettingsContent: View {
                         if adblock.busy { ProgressView().controlSize(.small) }
                     }
                 }
-                Button("Atualizar listas agora") { Task { await adblock.refresh() } }
+                if !adblock.youTubeStatus.isEmpty { LabeledContent("YouTube", value: adblock.youTubeStatus) }
+                Button("Atualizar listas agora") { Task { await adblock.refreshAll() } }
                     .disabled(adblock.busy)
-                Text("No Mac o bloqueio é feito pelo próprio WebKit (o motor do Safari), com regras geradas do EasyList e do EasyPrivacy. Pause o bloqueador por site no escudo da barra de ferramentas.")
+                Text("No Mac o bloqueio é feito pelo próprio WebKit (o motor do Safari), com regras geradas do EasyList e do EasyPrivacy. No YouTube entram também os scripts do uBlock Origin. Pause o bloqueador por site no escudo da barra de ferramentas.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
