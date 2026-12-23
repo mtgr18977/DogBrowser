@@ -337,7 +337,7 @@ jobs:
       PKG: linux/dist/DogBrowser-linux-x86_64.pkg.tar.zst
     steps:
       - name: Tools
-        run: pacman -Syu --noconfirm --needed base-devel git rust nodejs python-pytest ruff desktop-file-utils weston xorg-server-xvfb mesa ttf-liberation inter-font namcap sway pipewire wireplumber xdg-desktop-portal xdg-desktop-portal-wlr
+        run: pacman -Syu --noconfirm --needed base-devel git rust nodejs python-pytest ruff desktop-file-utils weston xorg-server-xvfb mesa ttf-liberation inter-font namcap gnome-keyring sway pipewire wireplumber xdg-desktop-portal xdg-desktop-portal-wlr
       - uses: actions/checkout@v4
       - name: Build uBlock Origin scriptlets and redirect bodies
         run: |
@@ -381,6 +381,17 @@ jobs:
           done
           head -qn1 /tmp/smoke-wayland.txt /tmp/smoke-x11.txt | grep -vqx ok && exit 1
           printf '### Linux smoke test\n```\n%s\n```\n' "$(cat /tmp/smoke-wayland.txt)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Saved passwords, with a real keyring
+        run: |
+          cat > /tmp/keyring.sh <<'EOF'
+          export HOME=$(mktemp -d) XDG_RUNTIME_DIR=$(mktemp -d) LIBGL_ALWAYS_SOFTWARE=1
+          printf '\n' | gnome-keyring-daemon --unlock --components=secrets > /dev/null
+          cd /tmp
+          DOG_TEST_KEYRING=1 QT_QPA_PLATFORM=xcb xvfb-run -a -s "-screen 0 1440x900x24" timeout 120 dogbrowser --data-dir "$HOME/dog" --smoke-test /tmp/keyring.txt
+          EOF
+          su dog -c 'dbus-run-session bash /tmp/keyring.sh' || true
+          cat /tmp/keyring.txt
+          head -n1 /tmp/keyring.txt | grep -qx ok
       - name: Widevine (DRM), with the module from Google Chrome
         run: |
           # Only for this test: the module is Google's and never goes into the package.

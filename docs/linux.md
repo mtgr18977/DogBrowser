@@ -52,7 +52,7 @@ O atalho de navegador do Omarchy abre o navegador padrão do sistema. Então bas
 | Assunto | Windows | Linux |
 |---|---|---|
 | Motor | WebView2 (Edge) | Qt WebEngine (Chromium) |
-| Senhas salvas | sim | não: o Qt WebEngine não guarda senhas. Os logins continuam abertos entre uma sessão e outra |
+| Senhas salvas | sim | sim, no chaveiro do sistema: veja [Senhas](#senhas) |
 | Netflix, Spotify e outros com DRM | sim | com o Widevine de outro navegador: veja [Netflix, Spotify e DRM](#netflix-spotify-e-drm) |
 | Google Drive | pasta do app oficial | o Google não tem app para Linux; use uma pasta do Syncthing, Dropbox ou rclone |
 
@@ -82,6 +82,23 @@ Depois, feche e abra o Dog. Menu > **Netflix, Spotify e DRM…** mostra se ele e
 
 O CI toca um vídeo protegido de teste, mas não tem conta na Netflix nem no Spotify. A qualidade máxima do vídeo é decisão de cada serviço.
 
+## Senhas
+
+Depois de um login que deu certo, o Dog pergunta se deve guardar a senha. Na próxima vez, pergunta se deve preencher. Ele nunca preenche sozinho: a página só recebe a senha depois do seu ok.
+
+| Para | Como |
+|---|---|
+| Preencher de novo, ou escolher entre várias contas | Botão da chave, ao lado do modo de leitura, ou `Ctrl+Shift+L` |
+| Ver a lista, copiar ou apagar uma senha | Menu > **Senhas…** |
+| Trazer de outro navegador, do Bitwarden ou do 1Password | Exporte um CSV lá e use Menu > **Senhas…** > **Importar CSV…**. Depois apague o arquivo: ele não tem proteção |
+| Não perguntar num site | **Nunca neste site**, na própria pergunta |
+| Desligar | Menu > **Senhas…** > **Oferecer para guardar e preencher senhas** |
+
+- As senhas ficam no chaveiro do sistema (GNOME Keyring, KeePassXC ou KWallet, pelo Secret Service). Nos arquivos do Dog não vai nenhuma. Quem abre o chaveiro com a sua sessão também consegue lê-las, como no Chromium.
+- Cada [perfil](perfis-e-conf.md) tem as suas, e apagar o perfil apaga as senhas dele. Elas não são sincronizadas nem vão para o `.conf`.
+- Só valem no mesmo endereço em que foram guardadas, e só em `https`.
+- Ainda não funcionam nas janelas de login (popups) nem em formulários dentro de um quadro de outro site.
+
 ## Onde ficam os dados
 
 | O quê | Onde |
@@ -89,6 +106,7 @@ O CI toca um vídeo protegido de teste, mas não tem conta na Netflix nem no Spo
 | Farejadas, histórico, cookies e logins | `~/.local/share/dogbrowser` |
 | Cache, ícones e listas do bloqueador | `~/.cache/dogbrowser` |
 | Outros perfis | `profiles/<id>`, dentro dessas duas pastas |
+| Senhas | no chaveiro do sistema |
 
 ## Se algo der errado
 
@@ -129,6 +147,7 @@ dbus-run-session -- scripts/portal-smoke-test.sh /tmp/portal.txt    # o pacote i
 | `dogbrowser/adblock.py` | O `native/dogblock` por ctypes, mais o download e o cache das listas |
 | `dogbrowser/web.py` | Perfil do Chromium, filtro de requisições, páginas vivas e popups |
 | `dogbrowser/window.py` | A janela e as ações |
+| `dogbrowser/passwords.py`, `logins.js` | Guardar e preencher senhas |
 | `dogbrowser/services.py` | Sincronização, ligação com o `.conf`, atualizações, navegador padrão e janelas de outros perfis |
 | `dogbrowser/sidebar.py`, `panels.py`, `dialogs.py`, `theme.py` | Farejadas, histórico e downloads, perguntas, cores e ícones |
 

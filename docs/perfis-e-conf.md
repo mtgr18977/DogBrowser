@@ -11,7 +11,7 @@ Menu > **Perfil** cria perfis como Trabalho, Faculdade ou Cliente X. Cada perfil
 | Farejadas |
 | Histórico e downloads |
 | Configurações (tema, bloqueador, busca…) |
-| Logins, cookies e senhas (o Dog no Linux não guarda senhas) |
+| Logins, cookies e senhas |
 | Pasta de sincronização |
 
 Cada perfil abre **na sua janela**, num processo próprio, então dá para usar dois ao mesmo tempo. No menu, o perfil atual aparece marcado; os outros abrem com um clique.
