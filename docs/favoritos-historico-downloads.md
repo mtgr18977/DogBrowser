@@ -2,6 +2,8 @@
 
 ## Importar favoritos
 
+> Só no Windows. No Mac e no Linux, os favoritos importados no Windows chegam pela [sincronização](sincronizacao.md).
+
 Menu > **Importar favoritos do Chrome, Edge…** encontra sozinho os perfis destes navegadores no seu usuário do Windows:
 
 | Navegador | Pasta lida (dentro de `%LOCALAPPDATA%`) |
@@ -19,33 +21,27 @@ Os favoritos entram numa farejada nova: pastas viram pastas e links viram págin
 
 | Ação | Onde |
 |---|---|
-| Exportar uma página e tudo abaixo dela | Clique direito > Copiar como Markdown |
-| Importar uma lista | Copie a lista e use Menu > Importar farejada (Markdown da área de transferência) |
+| Exportar uma página e tudo abaixo dela | Clique direito > Copiar como Markdown (Windows e Linux) |
+| Importar uma lista | Copie a lista e use Menu > Importar farejada (Markdown da área de transferência) (Windows) |
 
 Itens com link viram páginas; itens sem link viram pastas.
 
 ## Histórico
 
-`Ctrl+H` ou o relógio no rodapé.
+`Ctrl+H` ou o relógio no rodapé. No Mac, `⌘Y`.
 
 - Agrupado por dia (hoje, ontem, datas anteriores).
 - Busca sem acentos.
-- Clique direito num item para apagar.
-- A lixeira limpa **a última hora**, **hoje** ou **tudo**.
+- No Windows e no Linux, clique direito num item para apagar. O botão de limpar oferece **a última hora**, **hoje** ou **tudo**.
+- No Mac, só há **Limpar tudo**.
 - Guardado por **90 dias** e **só neste computador**: o histórico não vai na sincronização.
 
 O histórico é diferente das farejadas: as farejadas mostram o que está aberto (e o que foi fechado há menos de 30 dias); o histórico registra o que foi visitado.
 
 ## Downloads
 
-`Ctrl+J` ou a seta no rodapé. O painel abre sozinho quando um download começa (no lugar do balão do Edge).
+No Windows e no Linux, `Ctrl+J` ou a seta no rodapé. O painel abre sozinho quando um download começa.
 
-| Você pode | |
-|---|---|
-| Ver o progresso | Barra e tamanho |
-| Pausar e continuar | |
-| Cancelar | |
-| Abrir o arquivo | |
-| Mostrar na pasta | |
+Nele você acompanha o progresso, pausa, continua ou cancela, abre o arquivo e mostra a pasta onde ele está.
 
-Os arquivos vão para a pasta **Downloads** do Windows. A lista de downloads fica no `dog.db` de cada perfil.
+Nos três sistemas, os arquivos vão para a pasta **Downloads**. O Mac ainda não tem o painel. A lista de downloads fica no `dog.db`, só neste computador.

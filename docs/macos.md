@@ -2,6 +2,8 @@
 
 O Dog Browser para Mac é um app nativo, escrito em Swift com SwiftUI, que usa o WebKit, o mesmo motor do Safari. Não usa Electron nem traz um Chromium embutido, então o app é pequeno e gasta pouca bateria. O código fica em [`mac/`](../mac).
 
+![Dog Browser no Mac, tema claro](imagens/mac-claro.png)
+
 ## Instalar
 
 1. Baixe o `DogBrowser-…-macOS.dmg` do [último release](https://github.com/mtgr18977/DogBrowser/releases/latest).
@@ -35,26 +37,18 @@ Um mesmo perfil pode ser usado nos dois sistemas: ligue a sincronização no Win
 | Fundo translúcido | Mica | a barra lateral do macOS, sempre translúcida |
 | Atualização automática | sim | ainda não: baixe o `.dmg` novo |
 | Perfis | sim | ainda não |
+| Modo de leitura | sim | ainda não |
+| Procurar na página | sim | ainda não |
+| Importar favoritos e Markdown | sim | ainda não; o que você importar no Windows chega pela sincronização |
+| Emoji e copiar como Markdown | sim | ainda não |
+| Painel de downloads | sim | ainda não; os arquivos vão para a pasta Downloads |
+| Reorganizar a árvore | arrastando | clique direito > Mover para cima ou para baixo |
+| Ligar o app a um `.conf` | sim | não; exporte e importe em Ajustes > Arquivo .conf |
 | Dados | `%LOCALAPPDATA%\DogBrowser` | `~/Library/Application Support/DogBrowser` |
 
 ## Atalhos
 
-| Atalho | O que faz |
-|---|---|
-| ⌘L ou ⌘T | Abrir endereço ou busca (vira página nova na farejada atual) |
-| ⇧⌘N | Nova farejada |
-| ⌘W | Fechar a página e as que saíram dela |
-| ⇧⌘T | Reabrir o que foi fechado |
-| ⌃Tab, ⌃⇧Tab | Próxima e anterior página da árvore |
-| ⌥⌘↑ | Ir para a página de origem |
-| ⇧⌘F | Buscar nas farejadas |
-| ⌘Y | Histórico |
-| ⌘[, ⌘] | Voltar e avançar |
-| ⌃⌘S | Mostrar ou esconder a barra lateral |
-| ⌘ + clique | Abrir o link em segundo plano |
-| ⇧ + clique | Abrir o link ao lado (página irmã) |
-| ⌥ + clique | Abrir de novo, mesmo que já esteja aberto |
-| Clique do meio na árvore | Fechar a página |
+Os atalhos do Mac estão em [Atalhos de teclado e mouse](atalhos.md#teclado-no-mac). Eles também aparecem ao lado de cada item na barra de menus.
 
 ## Vídeos do YouTube em H.264
 

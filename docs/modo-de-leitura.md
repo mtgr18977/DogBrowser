@@ -1,16 +1,18 @@
 # Modo de leitura
 
-O modo de leitura mostra só o texto de um artigo, sem menus, anúncios, barras laterais nem pop-ups, numa coluna confortável de ler.
+O modo de leitura mostra só o texto de um artigo, sem menus, anúncios, barras laterais nem pop-ups, numa coluna confortável de ler. Funciona no Windows e no Linux; o Mac ainda não tem.
+
+![Modo de leitura no Linux, tema escuro](imagens/linux-leitura.png)
 
 ## Como usar
 
 | Para | Faça |
 |---|---|
-| Abrir | Botão de livro ao lado do ↻ (no alto da barra lateral) ou `F9` |
+| Abrir | Botão de livro ao lado do ↻ ou `F9` |
 | Sair | `Esc`, `F9` de novo, o botão × no canto ou "Ver a página original" no fim do texto |
 | Mudar a aparência | Botão **Aa** no canto: tema, fonte, tamanho e largura da coluna |
 
-O botão de livro fica apagado quando a página não parece um artigo (uma busca, um web app, a página inicial de um site). Mesmo assim dá para tentar: se não houver texto para ler, o Dog avisa com uma mensagem rápida e a página fica como está.
+O botão de livro fica apagado quando a página não parece um artigo (uma busca, um web app, a página inicial de um site). Mesmo assim dá para tentar com `F9`: se não houver texto para ler, o Dog avisa com uma mensagem rápida e a página fica como está.
 
 ## Opções
 

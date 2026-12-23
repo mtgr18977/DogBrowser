@@ -1,0 +1,64 @@
+# O que funciona em cada sistema
+
+O Dog Browser é feito de três apps nativos que usam o mesmo formato de dados. As farejadas, a sincronização e o arquivo `.conf` são compatíveis entre eles. O app do Windows é o mais antigo e o mais completo. Esta página mostra o que já existe nos outros dois.
+
+✓ funciona · ◐ funciona em parte · ✗ ainda não existe
+
+## Navegação
+
+| Recurso | Windows | Mac | Linux |
+|---|:-:|:-:|:-:|
+| Farejadas, com as mesmas regras para cada link | ✓ | ✓ | ✓ |
+| Busca nas farejadas, inclusive nas páginas fechadas | ✓ | ✓ | ✓ |
+| Reabrir páginas fechadas (30 dias) | ✓ | ✓ | ✓ |
+| Web apps com links no lugar e regras por site | ✓ | ✓ | ✓ |
+| Popups de login e pagamento | ✓ | ✓ | ✓ |
+| Arrastar itens na árvore | ✓ | ◐ mover para cima e para baixo, pelo menu | ✓ |
+| Emoji nos itens da árvore | ✓ | ✗ | ✓ |
+| Copiar farejada como Markdown | ✓ | ✗ | ✓ |
+| Importar farejada de Markdown | ✓ | ✗ | ✗ |
+| Procurar na página | ✓ | ✗ | ✓ |
+| [Modo de leitura](modo-de-leitura.md) | ✓ | ✗ | ✓ |
+| Páginas mantidas carregadas | 6 | 12 | 6 |
+
+## Bloqueador
+
+| Recurso | Windows | Mac | Linux |
+|---|:-:|:-:|:-:|
+| Motor | adblock-rust | WebKit | adblock-rust |
+| EasyList e EasyPrivacy | ✓ | ◐ as regras que o WebKit aceita | ✓ |
+| Listas do uBlock Origin | ✓ | ✗ | ✓ |
+| Anúncios dentro dos vídeos do YouTube | ✓ | ✗ | ✓ |
+| Pausar por site | ✓ | ✓ | ✓ |
+| Contador de itens bloqueados | ✓ | ✗ | ✓ |
+
+## Dados e configurações
+
+| Recurso | Windows | Mac | Linux |
+|---|:-:|:-:|:-:|
+| [Sincronização](sincronizacao.md) por pasta | ✓ | ✓ | ✓ |
+| Exportar e importar [.conf](perfis-e-conf.md) | ✓ | ✓ | ✓ |
+| Manter o app ligado a um `.conf` | ✓ | ✗ | ✗ |
+| [Perfis](perfis-e-conf.md) | ✓ | ✗ | ✗ |
+| Importar favoritos de outros navegadores | ✓ | ✗ | ✗ |
+| Histórico com busca (90 dias) | ✓ | ✓ | ✓ |
+| Lista de downloads | ✓ | ✗ os arquivos vão para a pasta Downloads | ✓ |
+| Temas e 6 cores de destaque | ✓ | ✓ | ✓ |
+
+## Instalação
+
+| Recurso | Windows | Mac | Linux |
+|---|:-:|:-:|:-:|
+| Aviso de versão nova | ✓ | ✗ | ✓ |
+| Atualizar pelo app | ✓ | ✗ | ◐ abre o `pacman` num terminal para você confirmar |
+| [Navegador padrão](instalacao-e-atualizacoes.md#dog-como-navegador-padrão) | ✓ pelo menu do Dog | ✓ pelos Ajustes do Sistema | ✓ pelo menu do Dog |
+| Assinatura de código | ✗ | ✗ | ✗ |
+
+## Motor das páginas
+
+| | Windows | Mac | Linux |
+|---|---|---|---|
+| Motor | WebView2 (o Chromium do Edge) | WebKit (o do Safari) | Qt WebEngine (Chromium) |
+| Quem atualiza o motor | Windows | macOS | `pacman -Syu` |
+
+As particularidades de cada app estão em [Dog Browser no Mac](macos.md) e [Dog Browser no Linux](linux.md).

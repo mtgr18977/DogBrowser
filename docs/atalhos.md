@@ -1,8 +1,8 @@
 # Atalhos de teclado e mouse
 
-`F1` (ou Menu > Atalhos de teclado) mostra esta lista dentro do Dog. A lista no app vem de [`MainWindow.xaml.cs`](../src/DogBrowser.App/MainWindow.xaml.cs) (`ShortcutList`).
+No Windows e no Linux, `F1` (ou Menu > **Atalhos de teclado**) mostra a lista dentro do Dog. No Mac, os atalhos aparecem ao lado de cada item na barra de menus.
 
-## Teclado
+## Teclado no Windows e no Linux
 
 | Atalho | O que faz |
 |---|---|
@@ -26,9 +26,38 @@
 | `Ctrl++` / `Ctrl+-` / `Ctrl+0` | Zoom |
 | `F1` | Lista de atalhos |
 
+### Só no Linux
+
+| Atalho | O que faz |
+|---|---|
+| `Ctrl+Shift+R` | Recarregar sem usar o cache |
+| `Ctrl+P` | Imprimir ou salvar em PDF |
+| `F11` | Tela cheia |
+| `F12` | Ferramentas de desenvolvedor |
+| `Ctrl+Q` | Sair |
+
 Quando a página não tem mais histórico, `Alt+←` vai para a página de onde ela veio, como `Alt+↑`.
 
+## Teclado no Mac
+
+| Atalho | O que faz |
+|---|---|
+| `⌘L` ou `⌘T` | Endereço ou busca |
+| `⇧⌘F` | Buscar nas farejadas |
+| `⌃Tab` / `⌃⇧Tab` | Próxima / anterior página da árvore |
+| `⌘[` / `⌘]` | Voltar / avançar |
+| `⌥⌘↑` | Ir para a página de onde esta veio |
+| `⌘R` | Recarregar |
+| `⌘W` | Fechar a página (e as de baixo) |
+| `⇧⌘T` | Reabrir a última fechada |
+| `⇧⌘N` | Nova farejada |
+| `⌃⌘S` | Mostrar ou esconder a barra lateral |
+| `⌘Y` | Histórico |
+| `⌘+` / `⌘-` / `⌘0` | Zoom |
+
 ## Mouse
+
+No Mac, use `⌘` no lugar de `Ctrl` e `⌥` no lugar de `Alt`.
 
 | Ação | O que faz |
 |---|---|
@@ -38,7 +67,7 @@ Quando a página não tem mais histórico, `Alt+←` vai para a página de onde 
 | `Alt+clique` | Duplica a página mesmo que o endereço já esteja aberto |
 | Clique com a rodinha num item da árvore | Fecha a página |
 | Botão redondo ao passar o mouse no item | Fecha a página |
-| Clique direito num item da árvore | Renomear, emoji, copiar como Markdown, regras do site |
-| Arrastar itens da árvore | Reorganiza as farejadas |
+| Clique direito num item da árvore | Renomear, emoji, copiar como Markdown, regras do site. No Mac: renomear, copiar endereço, mover |
+| Arrastar itens da árvore | Reorganiza as farejadas (Windows e Linux) |
 
-Os atalhos funcionam mesmo com o foco dentro da página: o script que o Dog injeta em cada página repassa os atalhos que o site engoliria.
+Os atalhos funcionam mesmo com o foco dentro da página.

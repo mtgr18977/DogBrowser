@@ -2,10 +2,12 @@
 
 O Dog Browser para Linux é feito para Arch Linux e derivados, como o [Omarchy](https://omarchy.org). Roda direto no Wayland (Hyprland, Sway, GNOME) e também no X11. É escrito em Python com Qt 6 e usa o Qt WebEngine, que é o Chromium. O motor vem do pacote do sistema, então as correções de segurança chegam com o `pacman -Syu`. O código fica em [`linux/`](../linux).
 
+![Dog Browser no Linux, tema escuro com a cor Floresta](imagens/linux-floresta.png)
+
 ## Instalar
 
 ```bash
-curl -LO https://github.com/mtgr18977/dogbrowser/releases/latest/download/DogBrowser-linux-x86_64.pkg.tar.zst
+curl -LO https://github.com/mtgr18977/DogBrowser/releases/latest/download/DogBrowser-linux-x86_64.pkg.tar.zst
 sudo pacman -U DogBrowser-linux-x86_64.pkg.tar.zst
 ```
 
@@ -39,7 +41,7 @@ O atalho de navegador do Omarchy abre o navegador padrão do sistema. Então bas
 | Modo de leitura | o mesmo, com `F9` |
 | Temas | sistema, claro, escuro e 6 cores. "Sistema" acompanha o claro/escuro do Omarchy |
 | Banco local, sincronização e `.conf` | os mesmos formatos, então dá para usar a mesma pasta em Windows, Mac e Linux |
-| Atalhos | os mesmos; `F1` mostra todos |
+| Atalhos | os mesmos, e [mais alguns](atalhos.md#só-no-linux); `F1` mostra todos |
 
 ## O que muda no Linux
 
@@ -47,6 +49,8 @@ O atalho de navegador do Omarchy abre o navegador padrão do sistema. Então bas
 |---|---|---|
 | Motor | WebView2 (Edge) | Qt WebEngine (Chromium) |
 | Perfis | sim | ainda não |
+| Ligar o app a um `.conf` | sim | não; exporte e importe pelo menu |
+| Importar Markdown | sim | ainda não |
 | Importar favoritos | sim | ainda não; mas eles chegam pela sincronização |
 | Senhas salvas | sim | não: o Qt WebEngine não guarda senhas. Os logins continuam abertos entre uma sessão e outra |
 | Netflix, Spotify e outros com DRM | sim | não, sem instalar o Widevine à parte |

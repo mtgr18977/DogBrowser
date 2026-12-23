@@ -1,6 +1,20 @@
 # Arquitetura
 
-## Pilha
+O Dog são três apps nativos, um por sistema. Eles não compartilham a interface, e sim os **formatos**: o mesmo banco SQLite (esquema 3), o mesmo arquivo de sincronização (`dogbrowser-sync/1`), o mesmo `.conf` e as mesmas regras de navegação, reescritas e testadas em cada linguagem.
+
+| | Windows | Mac | Linux |
+|---|---|---|---|
+| Pasta | `src/` | `mac/` | `linux/` |
+| Linguagem | C# / .NET 10 | Swift | Python |
+| Interface | WinUI 3 | SwiftUI | Qt 6 (PySide6) |
+| Motor das páginas | WebView2 | WebKit | Qt WebEngine |
+| Núcleo sem interface | `DogBrowser.Core` | `DogCore` | `dogbrowser/core` |
+| Bloqueador | `native/dogblock` por P/Invoke | regras convertidas para o WebKit | `native/dogblock` por ctypes |
+| Script nas páginas | `page-script.js` | `PageScript.swift` | o mesmo `page-script.js` do Windows |
+
+Quem muda um formato precisa mudar os três. O resto desta página detalha o app do Windows. Os outros dois estão em [Dog Browser no Mac](macos.md#compilar) e [Dog Browser no Linux](linux.md#compilar).
+
+## Pilha do Windows
 
 | Camada | Tecnologia | Por quê |
 |---|---|---|
@@ -10,7 +24,7 @@
 | Dados | SQLite (`Microsoft.Data.Sqlite`) | Um arquivo, transacional, sem servidor |
 | Bloqueador | adblock-rust (Rust), via C ABI | O mesmo motor do Brave, com suporte às listas do uBlock Origin |
 | Instalador | Inno Setup 6 | Instalador por usuário, sem administrador |
-| CI e releases | GitHub Actions | Testes em Linux e Windows, builds x64 e ARM64, release a cada merge |
+| CI e releases | GitHub Actions | Testes e pacotes dos três sistemas, release a cada merge |
 | Testes | xUnit v3 | Rodam em Linux e Windows |
 
 ## Projetos
@@ -24,6 +38,8 @@ src/DogBrowser.App       App WinUI 3 + WebView2 (janela, árvore, páginas, popu
 tests/                   Testes xUnit do Core e do Adblock
 tools/                   build-scriptlets.mjs (converte os scriptlets do uBlock Origin no build)
 installer/               Script do Inno Setup e aviso de privacidade
+mac/                     App do Mac (pacote Swift)
+linux/                   App do Linux e pacote do pacman
 ```
 
 O `DogBrowser.Core` não depende de Windows nem de interface: dá para testar tudo nele no Linux. A interface fica toda no `DogBrowser.App`.
