@@ -6,6 +6,7 @@ Both use a small web server on this computer, so they need no network.
 from __future__ import annotations
 
 import http.server
+import os
 import threading
 import time
 import traceback
@@ -31,7 +32,7 @@ _TEXT = (
     "colherada flutua na água. Se ainda afundar, espere mais uma ou duas horas, porque pressa aqui vira um pão denso depois. "
 )
 _PAGES = {
-    "/": ("Pão de fermentação natural", '''<a id="next" href="/levain">Como alimentar o levain</a> <a id="blank" target="_blank" href="/massa">Hidratação</a> <button id="login" onclick="window.open('/caixa','login','width=400,height=300')">Entrar</button> <button id="tela" onclick="document.documentElement.requestFullscreen()">Tela cheia</button>'''),
+    "/": ("Pão de fermentação natural", '''<a id="next" href="/levain">Como alimentar o levain</a> <a id="blank" target="_blank" href="/massa">Hidratação</a> <button id="login" onclick="window.open('/caixa','login','width=400,height=300')">Entrar</button> <button id="mostrar" onclick="navigator.mediaDevices.getDisplayMedia({video:true}).then(s=>{window.mostrou=s.getVideoTracks()[0].getSettings().displaySurface;s.getTracks().forEach(t=>t.stop())}).catch(e=>{window.mostrou=e.name})">Mostrar a tela</button> <button id="tela" onclick="document.documentElement.requestFullscreen()">Tela cheia</button>'''),
     "/levain": ("Como alimentar o levain", ""),
     "/massa": ("Hidratação da massa", ""),
     "/farinhas": ("Farinhas: qual escolher", ""),
@@ -247,6 +248,30 @@ def _smoke(window, notes: list[str]) -> Generator:
         window._escape.activated.emit()
     yield lambda: not window.isFullScreen() and window.sidebar.isVisible()
     notes.append("tela cheia pela página e volta com Esc")
+
+    # On Wayland it takes a portal: scripts/portal-smoke-test.sh has one.
+    portal, x11 = "DOG_TEST_PORTAL" in os.environ, QApplication.platformName() == "xcb"
+    for share in (False, True):
+        yield _Js(first, "window.mostrou = ''")
+        yield from _click(first, "mostrar")
+        yield lambda: window._share_dialog
+        dialog = window._share_dialog
+        if share and portal:
+            dialog.a_screen.click()
+        elif share and x11:
+            dialog.screens.setCurrentIndex(dialog.screens.model().index(0, 0))
+            dialog._ok.click()
+        else:
+            dialog.reject()
+        for _ in range(100):
+            yield 0.1
+            js = _Js(first, "window.mostrou")
+            yield js
+            if js.value:
+                break
+        assert js.value in ("monitor", "AbortError", "NotAllowedError"), js.value
+        assert (js.value == "monitor") == (share and (portal or x11)), js.value
+    notes.append("compartilhar a tela: recusar" + (" e mostrar" if portal or x11 else ""))
 
     _Js(window.view, f"location.href='{base}/arquivo.bin'")
     yield lambda: window.downloads.items and window.downloads.items[0].state == 2

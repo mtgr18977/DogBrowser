@@ -96,6 +96,7 @@ def style_sheet(p: Palette) -> str:
     QToolButton::menu-indicator {{ image: none; }}
     QPushButton {{ background: {p.field}; border: 1px solid {p.divider}; border-radius: 6px; padding: 5px 12px; }}
     QPushButton:hover {{ background: {p.hover}; }}
+    QPushButton:disabled {{ color: {p.muted}; }}
     QPushButton:focus, QPushButton:default {{ border-color: {p.accent}; }}
     QListView {{ background: transparent; border: 0; }}
     QListView QLineEdit {{ padding: 1px 4px; border-radius: 4px; }}

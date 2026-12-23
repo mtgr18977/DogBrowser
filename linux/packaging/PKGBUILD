@@ -9,6 +9,7 @@ license=('MIT' 'GPL-3.0-or-later' 'MPL-2.0' 'Apache-2.0')
 depends=('python' 'pyside6' 'qt6-webengine' 'qt6-webchannel' 'qt6-svg' 'qt6-translations' 'qt6-wayland'
          'gtk3' 'glib2' 'glibc' 'gcc-libs' 'xdg-utils' 'hicolor-icon-theme')
 optdepends=('libnotify: notificações dos sites'
+            'xdg-desktop-portal: compartilhar a tela no Wayland, com o portal do seu ambiente'
             'xdg-terminal-exec: atualizar pelo menu do Dog')
 makedepends=('cargo')
 options=('!debug' '!lto')

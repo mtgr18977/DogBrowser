@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from dogbrowser.core import appearance, conf, stamp, urls
+from dogbrowser.core import appearance, bookmarks, conf, stamp, urls
 from dogbrowser.core.router import Action, Origin, Request, Router
 from dogbrowser.core.sites import PopupPolicy, SiteRule, SiteRules
 from dogbrowser.core.store import Store
@@ -357,3 +357,78 @@ def test_colors_are_readable(dark, accent):
 def test_reader_prefs_accept_only_known_values():
     assert appearance.reader_prefs({"theme": "x", "size": 99, "font": "SANS"}) == {
         "theme": "auto", "font": "sans", "width": "medium", "size": 32}  # fmt: skip
+
+
+# ---- bookmarks ----
+
+CHROMIUM_FILE = """
+{"roots":{
+  "bookmark_bar":{"type":"folder","name":"Bookmarks bar","children":[
+    {"type":"url","name":"Gmail","url":"https://mail.google.com/"},
+    {"type":"folder","name":"Trabalho","children":[
+      {"type":"url","name":"Claude","url":"https://claude.ai/"},
+      {"type":"url","name":"Config","url":"chrome://settings/"}]},
+    {"type":"folder","name":"Vazia","children":[]}]},
+  "other":{"type":"folder","name":"Other","children":[{"type":"url","name":"YouTube","url":"https://www.youtube.com/"}]},
+  "synced":{"type":"folder","name":"Mobile","children":[]}}}
+"""
+EXPORTED_HTML = """<!DOCTYPE NETSCAPE-Bookmark-file-1>
+<TITLE>Bookmarks</TITLE><H1>Bookmarks</H1>
+<DL><p>
+  <DT><H3 ADD_DATE="1">Barra</H3>
+  <DL><p>
+    <DT><A HREF="https://fastmail.com/" ICON="data:image/png;base64,AAA">Fastmail &amp; cia</A>
+    <DT><H3>Notícias</H3>
+    <DL><p>
+      <DT><A HREF="https://example.com/?a=1&amp;b=2">Exemplo</A>
+      <DT><A HREF="javascript:alert(1)">Bookmarklet</A>
+    </DL><p>
+  </DL><p>
+  <DT><A HREF="https://www.youtube.com/">YouTube</A>
+</DL><p>
+"""
+
+
+def outline(items):
+    return [(b.title, b.url or outline(b.children)) for b in items]
+
+
+def test_chromium_bookmarks_become_a_farejada(trails):
+    found = bookmarks.parse_chromium(CHROMIUM_FILE)
+    assert outline(found) == [
+        ("Barra de favoritos", [("Gmail", "https://mail.google.com/"), ("Trabalho", [("Claude", "https://claude.ai/")])]),
+        ("Outros favoritos", [("YouTube", "https://www.youtube.com/")]),
+    ]  # fmt: skip
+    head = bookmarks.add_to_tree(trails, found, "Favoritos do Chromium")
+    bar, other = trails.children(head.id)
+    assert (head.kind, bar.kind, other.title) == (Kind.TRAILHEAD, Kind.FOLDER, "Outros favoritos")
+    assert [n.title for n in trails.children(bar.id)] == ["Gmail", "Trabalho"]
+    only_bar = bookmarks.add_to_tree(trails, found[:1], "Barra")
+    assert [n.title for n in trails.children(only_bar.id)] == ["Gmail", "Trabalho"], "one folder needs no extra level"
+
+
+def test_exported_html_bookmarks():
+    news = ("Notícias", [("Exemplo", "https://example.com/?a=1&b=2")])
+    whole = [("Barra", [("Fastmail & cia", "https://fastmail.com/"), news]), ("YouTube", "https://www.youtube.com/")]
+    assert outline(bookmarks.parse_html(EXPORTED_HTML)) == whole
+    cut_short = EXPORTED_HTML[: EXPORTED_HTML.index("</DL>")]
+    assert outline(bookmarks.parse_html(cut_short)) == whole[:1]
+
+
+def test_nothing_to_import(trails, tmp_path):
+    assert bookmarks.add_to_tree(trails, bookmarks.parse_html("<p>oi"), "x") is None and not trails.children(None)
+    for text in ("{", '{"roots": 3}', '{"roots": {"other": {"children": [7]}}}'):
+        (tmp_path / "Bookmarks").write_text(text)
+        with pytest.raises(ValueError):
+            bookmarks.parse_file(tmp_path / "Bookmarks")
+
+
+def test_finds_browser_profiles_by_name(tmp_path):
+    chrome = tmp_path / "google-chrome"
+    for profile in ("Default", "Profile 2", "System Profile"):
+        (chrome / profile).mkdir(parents=True)
+        (chrome / profile / "Bookmarks").write_text(CHROMIUM_FILE)
+    (chrome / "Local State").write_text('{"profile":{"info_cache":{"Default":{"name":"Pessoal"}}}}')
+    (tmp_path / "chromium" / "Default").mkdir(parents=True)  # no bookmarks: not listed
+    found = bookmarks.find_sources(tmp_path)
+    assert [(s.browser, s.profile) for s in found] == [("Google Chrome", "Pessoal"), ("Google Chrome", "Profile 2")]

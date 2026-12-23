@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import time
 import uuid
 from dataclasses import replace
 from pathlib import Path
@@ -10,7 +11,7 @@ from pathlib import Path
 from PySide6.QtCore import QEvent, QPoint, QStandardPaths, Qt, QTimer, QUrl
 from PySide6.QtGui import QActionGroup, QDesktopServices, QKeySequence, QShortcut
 from PySide6.QtPrintSupport import QPrintDialog, QPrinter
-from PySide6.QtWebEngineCore import QWebEngineNewWindowRequest, QWebEnginePage, QWebEnginePermission
+from PySide6.QtWebEngineCore import QWebEngineNewWindowRequest, QWebEnginePage, QWebEnginePermission, QWebEngineSettings
 from PySide6.QtWidgets import (
     QApplication,
     QDialog,
@@ -33,10 +34,10 @@ from PySide6.QtWidgets import (
 )  # fmt: skip
 
 from . import __version__, services
-from .core import conf, stamp
+from .core import bookmarks, conf, stamp
 from .core.appearance import ACCENTS, THEMES
 from .core.router import Action, Origin, Request, Router
-from .core.sites import SiteRules
+from .core.sites import SiteRule, SiteRules
 from .core.store import Store
 from .core.trails import Kind, Node, TrailStore
 from .core.urls import (
@@ -48,6 +49,7 @@ from .core.urls import (
     is_web,
     is_web_or_blank,
 )  # fmt: skip
+from .dialogs import BookmarksDialog, ShareScreenDialog
 from .panels import DownloadManager, DownloadsPanel, ElidedLabel, HistoryPanel, size_text
 from .sidebar import TreeModel, TreeView
 from .theme import Theme, icon, pixmap, swatch
@@ -91,6 +93,7 @@ _PERMISSIONS = {
     _P.ClipboardReadWrite: "ler a área de transferência",
     _P.LocalFontsAccess: "ver as fontes instaladas",
 }
+_SCREEN = (_P.DesktopVideoCapture, _P.DesktopAudioVideoCapture)
 
 
 class AddressBox(QLineEdit):
@@ -156,7 +159,8 @@ class MainWindow(QMainWindow):
         self.resize(1280, 820)
         self.store = s = Store(data_dir / "dog.db")
         self.trails = TrailStore(s)
-        self.sites = SiteRules(s.load_site_rules(), s.save_site_rule)
+        self.sites = SiteRules(s.load_site_rules(), self._save_site_rule)
+        self.conf_link = services.ConfLink(s, self.sites, self)
         self.router = Router(self.trails, self.sites)
         if not s.get("sync.deviceId"):
             s.set("sync.deviceId", uuid.uuid4().hex[:12])
@@ -172,6 +176,7 @@ class MainWindow(QMainWindow):
         self.sync = services.SyncController(s.get("sync.deviceId"), self.trails, self.sites, s, self)
         self.updater = services.Updater(s, cache_dir / "update", self)
         self._devtools: QWidget | None = None
+        self._share_dialog: ShareScreenDialog | None = None
         self._window_was_fullscreen = False
         self._sidebar_before_fullscreen = True
 
@@ -195,6 +200,7 @@ class MainWindow(QMainWindow):
         self.downloads.finished.connect(lambda name: self.notify(f"{name} chegou na pasta Downloads"))
         self.sync.merged.connect(self._rules_changed)
         self.sync.settings_changed.connect(self._settings_changed)
+        self.conf_link.applied.connect(self._conf_applied)
         self.updater.message.connect(self.notify)
         self.updater.available.connect(
             lambda v: self.notify(
@@ -202,6 +208,7 @@ class MainWindow(QMainWindow):
             )
         )
         self._rebuild()
+        self.conf_link.start()
 
     def start(self, url: str | None = None) -> None:
         """After the window is on screen: the ad blocker first, so the first page is already filtered."""
@@ -580,12 +587,17 @@ class MainWindow(QMainWindow):
         page = view.web_page
         page.fullScreenRequested.connect(lambda r, v=view: self._page_fullscreen(v, r))
         page.permissionRequested.connect(lambda p, v=view: self._permission_requested(v, p))
+        # Popups do not get this: they have no place to ask.
+        page.settings().setAttribute(QWebEngineSettings.WebAttribute.ScreenCaptureEnabled, True)
+        page.desktopMediaRequested.connect(lambda r, v=view: self._share_requested(v, r))
         page.findTextFinished.connect(self._found)
         page.printRequested.connect(lambda v=view: v is self.view and self.print_page())
         self.pages.addWidget(view)
         return view
 
     def _drop_view(self, view: PageView) -> None:
+        if self._share_dialog and self._share_dialog.view is view:
+            self._share_dialog.reject()
         self.ask_bar.drop(view)
         if self._devtools and self._devtools.property("node") == view.node_id:
             self.toggle_devtools()
@@ -641,10 +653,32 @@ class MainWindow(QMainWindow):
                          lambda ok: ok and QDesktopServices.openUrl(QUrl(url)))  # fmt: skip
 
     def _permission_requested(self, view: PageView, permission: QWebEnginePermission) -> None:
+        if permission.permissionType() in _SCREEN and time.monotonic() - view.share_accepted < 60:
+            view.share_accepted = float("-inf")  # good for this one time
+            permission.grant()
+            return
         site = host_of(permission.origin().toString()) or "Esta página"
         what = _PERMISSIONS.get(permission.permissionType(), "usar um recurso do computador")
         self.ask_bar.ask(view, f"{site} quer {what}.", "Permitir",
                          lambda ok: permission.grant() if ok else permission.deny())  # fmt: skip
+
+    def _share_requested(self, view: PageView, request) -> None:
+        """A page wants to see the screen: the choice of what to show is also the permission."""
+        if view is not self.view or self._share_dialog:
+            request.cancel()
+            return
+        site = host_of(view.address) or "Esta página"
+        wayland = QApplication.platformName().startswith("wayland")
+        self._share_dialog = dialog = ShareScreenDialog(site, request, wayland, self)
+        dialog.view = view
+
+        def finished(result: int) -> None:
+            self._share_dialog = None
+            if result == QDialog.DialogCode.Accepted:
+                view.share_accepted = time.monotonic()
+
+        dialog.finished.connect(finished)
+        dialog.open()
 
     # ---- the page on screen ----
 
@@ -935,6 +969,7 @@ class MainWindow(QMainWindow):
         menu = QMenu(self)
         menu.addAction("Nova farejada", self.new_trailhead)
         menu.addAction("Nova pasta", lambda: self._new_named(self.trails.create_folder("Nova pasta")))
+        menu.addAction("Importar favoritos…", self._import_bookmarks)
         menu.addSeparator()
         look = menu.addMenu("Aparência")
         modes, colors = QActionGroup(menu), QActionGroup(menu)
@@ -964,6 +999,14 @@ class MainWindow(QMainWindow):
         config = menu.addMenu("Arquivo de configurações")
         config.addAction("Exportar .conf…", self._export_conf)
         config.addAction("Importar .conf…", self._import_conf)
+        config.addSeparator()
+        if path := self.conf_link.path:
+            state = f"{path.name}: {self.conf_link.error}" if self.conf_link.error else f"Ligado a {path}"
+            config.addAction(state).setEnabled(False)
+            config.addAction("Trocar o arquivo…", self._link_conf)
+            config.addAction("Desligar do .conf", self.conf_link.unlink)
+        else:
+            config.addAction("Ligar a um .conf…", self._link_conf)
         menu.addSeparator()
         if not services.is_default_browser():
             menu.addAction("Tornar o Dog o navegador padrão", self._make_default)
@@ -1091,18 +1134,76 @@ class MainWindow(QMainWindow):
         except (OSError, UnicodeDecodeError) as e:
             QMessageBox.warning(self, "Importar configurações", f"Não deu para ler o arquivo: {e}")
             return
-        for key, value in data.settings.items():
-            self.store.set(key, value)
-        for rule in data.sites:
-            self.sites.set(rule)
+        warnings = self.conf_link.apply(data)
+        self.conf_link.changed()
+        self._conf_applied(warnings, "Configurações importadas.")
+
+    def _link_conf(self) -> None:
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Escolha um .conf ou dê nome a um novo", str(self.conf_link.path or Path.home() / "dog.conf"),
+            "Configurações (*.conf)", options=QFileDialog.Option.DontConfirmOverwrite)  # fmt: skip
+        if not path:
+            return
+        file = Path(path)
+        if not file.suffix and not file.exists():
+            file = file.with_suffix(".conf")
+        try:
+            warnings = self.conf_link.link(file)
+        except (OSError, ValueError) as e:
+            QMessageBox.warning(self, "Ligar a um .conf", f"Não deu para usar o arquivo: {e}")
+            return
+        self._conf_applied(warnings, f"Ligado a {file.name}. O que mudar aqui vai para o arquivo, e vice-versa.")
+
+    def _conf_applied(self, warnings: list[str], done: str = "Configurações atualizadas pelo .conf.") -> None:
         self._rules_changed()
         self._settings_changed()
         self._apply_sidebar_width()
         self.sync.schedule_push()
-        if data.warnings:
-            QMessageBox.information(self, "Importar configurações", "\n".join(data.warnings[:20]))
+        if warnings:
+            text = "\n".join(warnings[:20])
+            self.notify(f"{done} Linhas ignoradas: {len(warnings)}.", "Ver",
+                        lambda: QMessageBox.information(self, "Arquivo de configurações", text), keep=True)  # fmt: skip
         else:
-            self.notify("Configurações importadas.")
+            self.notify(done)
+
+    def _save_site_rule(self, rule: SiteRule) -> None:
+        self.store.save_site_rule(rule)
+        self.conf_link.changed()
+
+    # ---- bookmarks ----
+
+    def _import_bookmarks(self) -> None:
+        config = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.GenericConfigLocation)
+        sources = bookmarks.find_sources(Path(config))
+        dialog = BookmarksDialog(sources, self)
+        answer = dialog.exec()
+        if answer == BookmarksDialog.FROM_FILE:
+            path, _ = QFileDialog.getOpenFileName(
+                self, "Importar favoritos", str(Path.home()), "Favoritos exportados (*.html *.htm);;Todos (*)"
+            )
+            if path:
+                self.import_bookmarks(Path(path), "Favoritos importados")
+        elif answer == QDialog.DialogCode.Accepted:
+            chosen = dialog.source
+            several = sum(s.browser == chosen.browser for s in sources) > 1
+            name = f"{chosen.browser} ({chosen.profile})" if several else chosen.browser
+            self.import_bookmarks(chosen.path, f"Favoritos do {name}")
+
+    def import_bookmarks(self, path: Path, title: str) -> None:
+        expanded = set(self.tree_model.expanded)
+        try:
+            found = bookmarks.parse_file(path)
+        except (OSError, ValueError) as e:
+            QMessageBox.warning(self, "Importar favoritos", f"Não deu para ler os favoritos: {e}")
+            return
+        head = bookmarks.add_to_tree(self.trails, found, title)
+        if head is None:
+            QMessageBox.information(self, "Importar favoritos", "Não há nenhum link nesse arquivo.")
+            return
+        self.tree_model.expanded = expanded | {head.id}  # its folders start closed
+        self.select(head.id)
+        links = sum(b.links for b in found)
+        self.notify("1 favorito importado." if links == 1 else f"{links} favoritos importados.")
 
     def _make_default(self) -> None:
         ok = services.make_default_browser()
@@ -1151,6 +1252,7 @@ class MainWindow(QMainWindow):
             self.view.save_scroll()
         self._save_window()
         self.sync.finish()
+        self.conf_link.finish()
         if self._devtools:
             self._devtools.close()
         super().closeEvent(e)

@@ -408,6 +408,7 @@ class PageView(QWebEngineView):
         self.reader_open = False
         self.looks_readable = False
         self.loading = False
+        self.share_accepted = float("-inf")  # when the user last chose a screen to share with this page
         self._scroll_to = 0.0
         self._links: deque[float] = deque(maxlen=8)
         self._crashes: deque[float] = deque(maxlen=3)

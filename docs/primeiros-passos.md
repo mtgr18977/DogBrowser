@@ -58,7 +58,7 @@ Gmail, Google Docs, YouTube, Fastmail, Claude e outros [web apps](farejadas.md#w
 |---|---|---|---|
 | Mudar tema e cor | Paleta no rodapé | Menu > **Aparência** | Ajustes > **Aparência** |
 | Trocar o buscador | Chave `modelo` do [arquivo .conf](perfis-e-conf.md#todas-as-opções) | Menu > **Endereço de busca…** | Ajustes > **Navegação** |
-| Trazer os favoritos | Menu > **Importar favoritos do Chrome, Edge…** | Pela [sincronização](sincronizacao.md) | Pela [sincronização](sincronizacao.md) |
+| Trazer os favoritos | Menu > **Importar favoritos do Chrome, Edge…** | Menu > **Importar favoritos…** | Pela [sincronização](sincronizacao.md) |
 | Usar o Dog em mais de um computador | Menu > **Sincronização entre computadores…** | Menu > **Sincronização** | Ajustes > **Sincronização** |
 | Abrir no Dog os links de outros apps | [Navegador padrão](instalacao-e-atualizacoes.md#dog-como-navegador-padrão) | [Navegador padrão](instalacao-e-atualizacoes.md#dog-como-navegador-padrão) | [Navegador padrão](instalacao-e-atualizacoes.md#dog-como-navegador-padrão) |
 

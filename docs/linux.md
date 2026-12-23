@@ -41,6 +41,8 @@ O atalho de navegador do Omarchy abre o navegador padrão do sistema. Então bas
 | Modo de leitura | o mesmo, com `F9` |
 | Temas | sistema, claro, escuro e 6 cores. "Sistema" acompanha o claro/escuro do Omarchy |
 | Banco local, sincronização e `.conf` | os mesmos formatos, então dá para usar a mesma pasta em Windows, Mac e Linux |
+| Favoritos | importa do Chromium, Chrome, Brave, Edge e Vivaldi, ou de um HTML exportado |
+| Ligar o app a um `.conf` | sim, e aqui o Dog também aplica na hora o que você editar no arquivo |
 | Atalhos | os mesmos, e [mais alguns](atalhos.md#só-no-linux); `F1` mostra todos |
 
 ## O que muda no Linux
@@ -49,13 +51,21 @@ O atalho de navegador do Omarchy abre o navegador padrão do sistema. Então bas
 |---|---|---|
 | Motor | WebView2 (Edge) | Qt WebEngine (Chromium) |
 | Perfis | sim | ainda não |
-| Ligar o app a um `.conf` | sim | não; exporte e importe pelo menu |
 | Importar Markdown | sim | ainda não |
-| Importar favoritos | sim | ainda não; mas eles chegam pela sincronização |
 | Senhas salvas | sim | não: o Qt WebEngine não guarda senhas. Os logins continuam abertos entre uma sessão e outra |
 | Netflix, Spotify e outros com DRM | sim | não, sem instalar o Widevine à parte |
-| Compartilhar a tela em chamadas | sim | ainda não |
 | Google Drive | pasta do app oficial | o Google não tem app para Linux; use uma pasta do Syncthing, Dropbox ou rclone |
+
+## Compartilhar a tela
+
+Quando um site pede para ver a tela (Google Meet, Zoom, Slack…), o Dog pergunta antes o que mostrar.
+
+| Sessão | Como fica |
+|---|---|
+| Wayland (Hyprland, Sway, GNOME) | Escolha **Uma tela** ou **Uma janela** no Dog. Depois o seletor do próprio sistema pergunta qual. Precisa do `xdg-desktop-portal` com o portal do seu ambiente, como o `xdg-desktop-portal-hyprland`, e do PipeWire |
+| X11 | Escolha a tela ou a janela numa lista |
+
+Só a página na tela pode pedir, e a resposta vale para aquela vez. Para parar, use o botão do próprio site ou feche a página. O som do computador não vai junto. Janelas de login (popups) não podem compartilhar a tela.
 
 ## Onde ficam os dados
 
@@ -70,6 +80,7 @@ O atalho de navegador do Omarchy abre o navegador padrão do sistema. Então bas
 |---|---|
 | Janela preta ou piscando (comum com NVIDIA) | `QTWEBENGINE_CHROMIUM_FLAGS="--disable-gpu" dogbrowser` |
 | O Google diz que o navegador não é seguro | Tente de novo pela página do serviço (por exemplo mail.google.com). O Google às vezes recusa navegadores fora da lista dele |
+| Compartilhar a tela não abre o seletor do sistema | Confira se o portal está rodando: `systemctl --user status xdg-desktop-portal` |
 | O app não abre | `dogbrowser --debug` mostra o motivo no terminal |
 
 ## Compilar
@@ -93,6 +104,7 @@ cd linux
 python -m dogbrowser --data-dir /tmp/dog-teste
 python -m pytest
 python -m dogbrowser --data-dir /tmp/dog-smoke --smoke-test /tmp/smoke.txt    # o app de verdade, de ponta a ponta
+dbus-run-session -- scripts/portal-smoke-test.sh /tmp/portal.txt    # o pacote instalado, com o portal do Sway
 ```
 
 | Arquivo | O que faz |
@@ -101,6 +113,7 @@ python -m dogbrowser --data-dir /tmp/dog-smoke --smoke-test /tmp/smoke.txt    # 
 | `dogbrowser/adblock.py` | O `native/dogblock` por ctypes, mais o download e o cache das listas |
 | `dogbrowser/web.py` | Perfil do Chromium, filtro de requisições, páginas vivas e popups |
 | `dogbrowser/window.py` | A janela e as ações |
-| `dogbrowser/sidebar.py`, `panels.py`, `theme.py` | Farejadas, histórico e downloads, cores e ícones |
+| `dogbrowser/services.py` | Sincronização, ligação com o `.conf`, atualizações e navegador padrão |
+| `dogbrowser/sidebar.py`, `panels.py`, `dialogs.py`, `theme.py` | Farejadas, histórico e downloads, perguntas, cores e ícones |
 
 Os scripts que rodam nas páginas (`page-script.js` e o modo de leitura) são os mesmos arquivos do app Windows. No Linux eles rodam num mundo JavaScript separado, que a página não enxerga.
