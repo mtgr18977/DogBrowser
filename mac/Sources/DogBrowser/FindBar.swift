@@ -35,5 +35,9 @@ struct FindBar: View {
         .onChange(of: model.findText) { _ in model.findTyped() }
     }
 
-    private func focus() { DispatchQueue.main.async { focused = true } }
+    /// Taking the focus makes WebKit drop the page's selection, so a search left in the box runs again after it.
+    private func focus() {
+        DispatchQueue.main.async { focused = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { model.findTyped() }
+    }
 }

@@ -361,7 +361,7 @@ final class BrowserModel: ObservableObject {
 
     /// While typing, the search starts again from the current match instead of jumping to the next one.
     func findTyped() {
-        currentView?.evaluateJavaScript("getSelection().rangeCount && getSelection().collapseToStart()", in: nil, in: .defaultClient) { [weak self] _ in
+        currentView?.evaluateJavaScript("if (getSelection().rangeCount) getSelection().collapseToStart(); true", in: nil, in: .defaultClient) { [weak self] _ in
             MainActor.assumeIsolated { self?.findNext() }
         }
     }

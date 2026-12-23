@@ -17,6 +17,11 @@ enum ReaderScript {
         return (try? String(contentsOf: url, encoding: .utf8)) ?? ""
     }
 
+    /// Without F9, which is not the shortcut here, and without the blur under the top bar, which WebKit draws with stray marks.
+    private static let reader = file("reader")
+        .replacingOccurrences(of: "(Esc ou F9)", with: "(Esc)")
+        .replacingOccurrences(of: "backdrop-filter: blur(8px);", with: "")
+
     // reader.js talks to WebView2's window.chrome.webview, so it gets one here.
     private static let install = """
         if (!window.__dogReader) {
@@ -25,7 +30,7 @@ enum ReaderScript {
         \(file("Readability"))
         return Readability; })();
         window.__dogReader = (function (Readability) {
-        \(file("reader").replacingOccurrences(of: "(Esc ou F9)", with: "(Esc)"))
+        \(reader)
         })(Readability);
         }
         """
