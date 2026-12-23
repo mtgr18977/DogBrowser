@@ -34,7 +34,7 @@ from PySide6.QtWidgets import (
 )  # fmt: skip
 
 from . import __version__, services
-from .core import bookmarks, conf, markdown, stamp
+from .core import bookmarks, conf, markdown, stamp, widevine
 from .core.appearance import ACCENTS, THEMES
 from .core.profiles import Profile, Profiles
 from .core.router import Action, Origin, Request, Router
@@ -197,6 +197,8 @@ class MainWindow(QMainWindow):
         self.updater = services.Updater(s, cache_dir / "update", self)
         self._devtools: QWidget | None = None
         self._share_dialog: ShareScreenDialog | None = None
+        self.has_widevine = "--widevine-path=" in os.environ.get("QTWEBENGINE_CHROMIUM_FLAGS", "")
+        self._widevine_explained = False
         self._window_was_fullscreen = False
         self._sidebar_before_fullscreen = True
 
@@ -611,6 +613,7 @@ class MainWindow(QMainWindow):
         view.external_requested.connect(self._external_requested)
         view.state_changed.connect(lambda v: v.node_id == self.current_id and self._refresh_page_info())
         view.state_changed.connect(lambda v: self._rebuild_timer.start())
+        view.loadFinished.connect(lambda ok, v=view: ok and self._explain_widevine(v))
         view.close_requested.connect(lambda v: self.close_node(v.node_id))
         view.reader_prefs_changed.connect(self._save_reader_prefs)
         page = view.web_page
@@ -1064,6 +1067,7 @@ class MainWindow(QMainWindow):
         menu.addSeparator()
         if not services.is_default_browser():
             menu.addAction("Tornar o Dog o navegador padrão", self._make_default)
+        menu.addAction("Netflix, Spotify e DRM…", self._show_widevine)
         updates = menu.addAction("Procurar atualizações ao abrir")
         updates.setCheckable(True)
         updates.setChecked(self.store.get_bool("update.auto"))
@@ -1336,6 +1340,36 @@ class MainWindow(QMainWindow):
             if ok
             else "O sistema não aceitou. O Dog está instalado pelo pacote?"
         )
+
+    def _explain_widevine(self, view: PageView) -> None:
+        if self.has_widevine or self._widevine_explained or view is not self.view:
+            return
+        if widevine.needs_widevine(host_of(view.address)):
+            self._widevine_explained = True  # once is enough
+            self.notify("Para tocar neste site, falta o Widevine.", "Como instalar", self._show_widevine, keep=True)
+
+    def _show_widevine(self) -> None:
+        module = widevine.find(Path.home())
+        if self.has_widevine:
+            text = "O Widevine está ativo. Netflix, Spotify e outros serviços com DRM podem tocar no Dog."
+            if module:
+                text += f"\n\nMódulo: {module.path}\nVersão: {module.version or 'desconhecida'}"
+        elif module:
+            text = "O Widevine já está neste computador. Feche e abra o Dog para ele começar a valer."
+        else:
+            text = (
+                "Netflix, Spotify e outros serviços com DRM precisam do Widevine, um módulo do Google que o Dog "
+                "não pode distribuir. O Dog usa o que outro navegador instalou. Escolha um caminho:\n\n"
+                "• Google Chrome: instale com  yay -S google-chrome\n"
+                "• Firefox: abra a Netflix nele uma vez e aceite ativar o DRM\n\n"
+                "Depois, feche e abra o Dog."
+            )
+        box = QMessageBox(self)
+        box.setWindowTitle("Netflix, Spotify e DRM")
+        box.setTextFormat(Qt.TextFormat.PlainText)
+        box.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        box.setText(text)
+        box.exec()
 
     def show_shortcuts(self) -> None:
         dialog = QDialog(self)

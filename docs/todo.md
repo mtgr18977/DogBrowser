@@ -7,9 +7,9 @@ Atualizada em 23/12/2026, na versão v0.1.71.
 | Parte | Itens |
 |---|:-:|
 | [Assinatura](#assinatura) | 3 |
-| [Testar em máquinas reais](#testar-em-máquinas-reais) | 10 |
+| [Testar em máquinas reais](#testar-em-máquinas-reais) | 11 |
 | [Mac](#mac) | 11 |
-| [Linux](#linux) | 2 |
+| [Linux](#linux) | 1 |
 | [Segurança](#segurança) | 1 |
 
 **Esforço** é uma estimativa: *pequeno* cabe em um PR com outros itens, *médio* pede um PR só dele, *grande* pede mais de um PR ou um estudo antes.
@@ -40,6 +40,7 @@ O CI compila, instala e abre os três apps, mas não tem conta do Google, placa 
 | T8 | Windows, Mac | Entrar num site que abre janela de login (Google ou Claude) | A janela abre com o clique e o login termina |
 | T9 | Todos | Seguir o guia de [instalação](instalacao-e-atualizacoes.md) do começo ao fim | Os passos batem com o que aparece na tela |
 | T10 | Linux | Compartilhar uma tela e uma janela numa chamada do Google Meet, no Hyprland | O seletor do sistema abre, e quem está na chamada vê a imagem |
+| T11 | Linux | [Instalar o Widevine](linux.md#netflix-spotify-e-drm) e tocar algo na Netflix e no Spotify | O vídeo e a música tocam |
 
 ## Mac
 
@@ -63,7 +64,6 @@ O app do Mac é o que está mais longe do Windows.
 
 | # | Tarefa | Hoje | Esforço |
 |---|---|---|---|
-| L6 | Netflix, Spotify e outros com DRM | Não tocam. O Qt WebEngine não traz o Widevine, então é preciso estudar | Grande |
 | L7 | Guardar senhas | O Qt WebEngine não guarda. É preciso escolher como | Grande |
 
 ## Segurança

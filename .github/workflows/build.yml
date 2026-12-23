@@ -381,6 +381,22 @@ jobs:
           done
           head -qn1 /tmp/smoke-wayland.txt /tmp/smoke-x11.txt | grep -vqx ok && exit 1
           printf '### Linux smoke test\n```\n%s\n```\n' "$(cat /tmp/smoke-wayland.txt)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Widevine (DRM), with the module from Google Chrome
+        run: |
+          # Only for this test: the module is Google's and never goes into the package.
+          curl -fsSL --retry 3 -o /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+          mkdir /tmp/chrome
+          bsdtar -xOf /tmp/chrome.deb 'data.tar*' | bsdtar -xf - -C /tmp/chrome ./opt/google/chrome/WidevineCdm
+          mkdir -p /opt/google/chrome
+          cp -r /tmp/chrome/opt/google/chrome/WidevineCdm /opt/google/chrome/
+          drm() {
+            su dog -c "cd /tmp && DOG_TEST_DRM=$1 LIBGL_ALWAYS_SOFTWARE=1 QT_QPA_PLATFORM=xcb dbus-run-session xvfb-run -a -s '-screen 0 1440x900x24' timeout 90 dogbrowser --data-dir /tmp/drm-$1 --smoke-test /tmp/drm-$1.txt" || true
+            cat "/tmp/drm-$1.txt"
+            head -n1 "/tmp/drm-$1.txt" | grep -qx ok
+          }
+          drm load
+          # This one also needs Google's test license server, so an outage there is only a warning.
+          drm play || echo "::warning::The protected test video did not play"
       - name: Screen sharing on Wayland (Sway with a real portal)
         run: su dog -c 'cd /tmp && dbus-run-session -- "$0" /tmp/smoke-portal.txt' "$PWD/linux/scripts/portal-smoke-test.sh"
       - uses: actions/upload-artifact@v4
