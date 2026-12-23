@@ -59,6 +59,7 @@ extension SmokeTest {
     /// Find in page, the reading mode, the tree's drag and drop and Markdown, on the page now shown.
     private func checkPageTools(log: inout [String]) async throws {
         guard let id = model.currentId, let wv = model.pages.liveViews[id] else { throw Failed(what: "no page is shown") }
+        try await waitFor(seconds: 45, "the reopened page to load") { !wv.isLoading && wv.url?.host != nil }
         let article = """
             document.body.replaceChildren(...Array.from({ length: 12 }, (_, i) => {
                 const p = document.createElement('p');
