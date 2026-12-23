@@ -61,4 +61,4 @@ O Dog Browser é feito de três apps nativos que usam o mesmo formato de dados. 
 | Motor | WebView2 (o Chromium do Edge) | WebKit (o do Safari) | Qt WebEngine (Chromium) |
 | Quem atualiza o motor | Windows | macOS | `pacman -Syu` |
 
-As particularidades de cada app estão em [Dog Browser no Mac](macos.md) e [Dog Browser no Linux](linux.md).
+As particularidades de cada app estão em [Dog Browser no Mac](macos.md) e [Dog Browser no Linux](linux.md). O que falta fazer está no [TODO](todo.md).

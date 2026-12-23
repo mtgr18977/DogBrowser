@@ -49,6 +49,7 @@ O Windows é a referência das outras páginas: quando algo é diferente no Mac 
 |---|---|
 | [Arquitetura](arquitetura.md) | Os três apps, o que eles compartilham e como as peças se encaixam |
 | [Compilar e contribuir](compilar-e-contribuir.md) | Pré-requisitos, comandos, testes, CI e como mandar um PR |
+| [TODO](todo.md) | O que falta fazer em cada sistema, e o que ainda precisa de teste |
 
 ## Ficha técnica
 

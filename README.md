@@ -88,7 +88,7 @@ São três apps nativos no mesmo repositório, com o mesmo formato de dados:
 | `linux/` | Linux: Python, Qt 6 e Qt WebEngine |
 | `native/dogblock` | Bloqueador do Windows e do Linux: Rust, sobre o adblock-rust da Brave |
 
-[Compilar e contribuir](docs/compilar-e-contribuir.md) tem os pré-requisitos, os comandos e os testes. [Arquitetura](docs/arquitetura.md) explica como as peças se encaixam. Bugs e ideias vão nas [issues](https://github.com/mtgr18977/DogBrowser/issues).
+[Compilar e contribuir](docs/compilar-e-contribuir.md) tem os pré-requisitos, os comandos e os testes. [Arquitetura](docs/arquitetura.md) explica como as peças se encaixam. O que vem a seguir está no [TODO](docs/todo.md). Bugs e ideias vão nas [issues](https://github.com/mtgr18977/DogBrowser/issues).
 
 ## Licença
 
