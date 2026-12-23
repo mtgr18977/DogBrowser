@@ -118,4 +118,19 @@ final class TrailStoreTests: XCTestCase {
         try store.drop(ids[0], on: ids[0], .into, isExpanded: true)
         XCTAssertEqual(titles(head.id), ["a"])
     }
+
+    func testAPrivateStoreTakesTheSettingsAndNothingElse() {
+        let normal = SqliteStore.inMemory()
+        for key in ["appearance.theme", "sync.folder", "sync.deviceId", "conf.path", "update.auto"] { normal.setSetting(key, "dark") }
+        normal.saveSiteRule(SiteRule(domain: "example.com", linksInPlace: false, adblockPaused: true, popupPolicy: .auto))
+        normal.addVisit(url: "https://example.com/", title: "")
+        TrailStore(repo: normal).ensureTrailhead()
+
+        let store = SqliteStore.privateCopy(of: normal)
+        XCTAssertEqual(store.loadSettings().map(\.key), ["appearance.theme"])
+        XCTAssertEqual(store.loadSiteRules().map(\.adblockPaused), [true])
+        XCTAssertTrue(store.recentHistory().isEmpty && store.loadAll().isEmpty)
+        store.setSetting("appearance.theme", "light")
+        XCTAssertEqual(normal.getSetting("appearance.theme"), "dark")
+    }
 }

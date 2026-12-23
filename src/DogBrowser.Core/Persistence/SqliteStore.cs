@@ -38,6 +38,49 @@ public sealed partial class SqliteStore : ITrailRepository, IDisposable
     /// <summary>An in-memory database, for tests.</summary>
     public static SqliteStore InMemory() => new(":memory:");
 
+    /// <summary>What a private window does not take from its profile: it neither syncs, nor links a .conf, nor updates Dog.</summary>
+    private static readonly string[] NotPrivate = ["sync.", "conf.", "update."];
+
+    /// <summary>
+    /// For a private window: only in memory, starting with the settings and site rules of the
+    /// profile at <paramref name="path"/>. That file is only read.
+    /// </summary>
+    public static SqliteStore Private(string path)
+    {
+        var store = InMemory();
+        if (!File.Exists(path))
+            return store;
+        var settings = new List<(string Key, string Value)>();
+        var rules = new List<SiteRule>();
+        try
+        {
+            using var source = new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = path, Mode = SqliteOpenMode.ReadOnly, Pooling = false,
+            }.ToString());
+            source.Open();
+            using var cmd = source.CreateCommand();
+            cmd.CommandText = "SELECT key, value FROM settings";
+            using (var r = cmd.ExecuteReader())
+                while (r.Read())
+                    settings.Add((r.GetString(0), r.GetString(1)));
+            cmd.CommandText = "SELECT domain, links_in_place, adblock_paused, popup_policy FROM site_rules";
+            using (var r = cmd.ExecuteReader())
+                while (r.Read())
+                    rules.Add(new SiteRule(r.GetString(0), r.GetInt32(1) != 0, r.GetInt32(2) != 0, (PopupPolicy)r.GetInt32(3)));
+        }
+        catch (SqliteException)
+        {
+            return store; // better the standard settings than no private window
+        }
+        foreach (var (key, value) in settings)
+            if (!NotPrivate.Any(prefix => key.StartsWith(prefix, StringComparison.Ordinal)))
+                store.SetSetting(key, value);
+        foreach (var rule in rules)
+            store.SaveSiteRule(rule);
+        return store;
+    }
+
     private void Migrate()
     {
         var version = Convert.ToInt32(Scalar("PRAGMA user_version"));

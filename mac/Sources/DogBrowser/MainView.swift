@@ -40,7 +40,6 @@ struct MainView: View {
         .sheet(isPresented: $model.historyVisible) { HistoryView() }
         .sheet(isPresented: $model.importBookmarksVisible) { ImportBookmarksView() }
         .modifier(EmojiPrompt())
-        .onOpenURL { url in model.navigate(typed: url.absoluteString) } // links from other apps, when Dog Browser is the default browser
         .frame(minWidth: 760, minHeight: 480)
     }
 
@@ -84,8 +83,10 @@ struct DetailView: View {
                         .foregroundStyle(theme.accentColor)
                     Text(model.currentNode?.displayTitle ?? "Dog Browser")
                         .font(.title2.weight(.semibold))
-                    Text("Digite um endereço ou uma busca para começar esta farejada.")
+                    Text(model.isPrivate ? PrivateWindow.explanation : "Digite um endereço ou uma busca para começar esta farejada.")
                         .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: 520)
                     Button("Abrir endereço  ⌘L") { model.openCommandBox() }
                         .buttonStyle(.borderedProminent)
                         .controlSize(.large)

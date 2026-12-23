@@ -17,6 +17,9 @@ public static class Program
     /// <summary>The profile this process runs ("--profile id"); null is the default profile.</summary>
     public static string? ProfileId { get; private set; }
 
+    /// <summary>A private window: "--incognito", the name Chromium uses.</summary>
+    public static bool IsPrivate { get; private set; }
+
     /// <summary>Reads "--profile id" from the command line.</summary>
     public static string? ProfileFromArgs(IReadOnlyList<string> args)
     {
@@ -30,8 +33,11 @@ public static class Program
     public static int Main(string[] args)
     {
         WinRT.ComWrappersSupport.InitializeComWrappers();
+        IsPrivate = args.Contains("--incognito");
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {
+            if (IsPrivate)
+                return; // the text could name a page
             try { File.WriteAllText(Path.Combine(Path.GetTempPath(), "DogBrowser-crash.txt"), e.ExceptionObject.ToString()); }
             catch { }
         };
@@ -40,8 +46,8 @@ public static class Program
         // same profile hands its arguments to the one already running.
         ProfileId = ProfileFromArgs(args);
         var key = ProfileId is null or DogBrowser.Core.Profiles.ProfileRegistry.DefaultId ? InstanceKey : $"DogBrowser.Profile.{ProfileId}";
-        var mainInstance = AppInstance.FindOrRegisterForKey(key);
-        if (!mainInstance.IsCurrent)
+        // A private window is always a new one, next to the profile's own window.
+        if (!IsPrivate && AppInstance.FindOrRegisterForKey(key) is { IsCurrent: false } mainInstance)
         {
             var activation = AppInstance.GetCurrent().GetActivatedEventArgs();
             mainInstance.RedirectActivationToAsync(activation).AsTask().GetAwaiter().GetResult();

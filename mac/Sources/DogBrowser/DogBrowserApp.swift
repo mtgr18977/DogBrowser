@@ -55,6 +55,8 @@ struct DogBrowserApp: App {
         Window("Dog Browser", id: "main") {
             MainView()
                 .environmentObject(model)
+                .background(WindowHook(model: model))
+                .onOpenURL { url in model.navigate(typed: url.absoluteString) } // links from other apps, when Dog Browser is the default browser
                 .onAppear {
                     model.start()
                     if let out = LaunchOptions.smokeTestOutput { SmokeTest(model: model, output: out).run() }
@@ -69,6 +71,13 @@ struct DogBrowserApp: App {
         .windowToolbarStyle(.unified(showsTitle: false))
         .commands { DogCommands(model: model) }
 
+        WindowGroup("Janela anônima", id: PrivateWindow.id, for: UUID.self) { _ in
+            PrivateWindow(source: model)
+        }
+        .defaultSize(width: 1100, height: 760)
+        .windowToolbarStyle(.unified(showsTitle: false))
+        .handlesExternalEvents(matching: []) // links from other apps go to the normal window
+
         Settings {
             SettingsView().environmentObject(model)
         }
@@ -77,69 +86,75 @@ struct DogBrowserApp: App {
 
 struct DogCommands: Commands {
     @ObservedObject var model: BrowserModel
+    @Environment(\.openWindow) private var openWindow
+
+    /// The window in front: a command there must never open a page in another one.
+    private var target: BrowserModel { FrontWindow.model ?? model }
 
     var body: some Commands {
         SidebarCommands()
         CommandGroup(replacing: .newItem) {
-            Button("Abrir endereço…") { model.openCommandBox() }
+            Button("Abrir endereço…") { target.openCommandBox() }
                 .keyboardShortcut("l")
-            Button("Nova página") { model.openCommandBox() }
+            Button("Nova página") { target.openCommandBox() }
                 .keyboardShortcut("t")
-            Button("Nova farejada") { model.newTrailhead() }
+            Button("Nova farejada") { target.newTrailhead() }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
-            Button("Nova pasta") { model.newFolder() }
+            Button("Nova pasta") { target.newFolder() }
+            Button("Nova janela anônima") { openWindow(id: PrivateWindow.id, value: UUID()) }
+                .keyboardShortcut("p", modifiers: [.command, .shift])
         }
         CommandGroup(replacing: .saveItem) {
-            Button("Fechar página") { model.closeCurrent() }
+            Button("Fechar página") { target.closeCurrent() }
                 .keyboardShortcut("w")
-            Button("Reabrir página fechada") { model.reopenLastClosed() }
+            Button("Reabrir página fechada") { target.reopenLastClosed() }
                 .keyboardShortcut("t", modifiers: [.command, .shift])
         }
         CommandGroup(after: .importExport) {
-            Button("Importar favoritos…") { model.importBookmarksVisible = true }
-            Button("Importar farejada (Markdown da área de transferência)") { model.importMarkdown() }
+            Button("Importar favoritos…") { target.importBookmarksVisible = true }
+            Button("Importar farejada (Markdown da área de transferência)") { target.importMarkdown() }
         }
         CommandGroup(after: .textEditing) {
-            Button("Procurar na página…") { model.openFind() }
+            Button("Procurar na página…") { target.openFind() }
                 .keyboardShortcut("f")
-            Button("Procurar próximo") { model.findNext() }
+            Button("Procurar próximo") { target.findNext() }
                 .keyboardShortcut("g")
-            Button("Procurar anterior") { model.findNext(backwards: true) }
+            Button("Procurar anterior") { target.findNext(backwards: true) }
                 .keyboardShortcut("g", modifiers: [.command, .shift])
         }
         CommandGroup(after: .sidebar) {
             Button("Buscar nas farejadas") {
-                model.sidebarVisibility = .all
-                NotificationCenter.default.post(name: .dogFocusSearch, object: nil)
+                target.sidebarVisibility = .all
+                NotificationCenter.default.post(name: .dogFocusSearch, object: target)
             }
             .keyboardShortcut("f", modifiers: [.command, .shift])
             Divider()
-            Button("Recarregar página") { model.reload() }
+            Button("Recarregar página") { target.reload() }
                 .keyboardShortcut("r")
-            Button(model.readerOpen ? "Sair do modo de leitura" : "Modo de leitura") { model.toggleReader() }
+            Button("Modo de leitura") { target.toggleReader() }
                 .keyboardShortcut("r", modifiers: [.command, .shift])
-            Button("Aumentar") { model.zoom(1.1) }
+            Button("Aumentar") { target.zoom(1.1) }
                 .keyboardShortcut("+")
-            Button("Diminuir") { model.zoom(1 / 1.1) }
+            Button("Diminuir") { target.zoom(1 / 1.1) }
                 .keyboardShortcut("-")
-            Button("Tamanho real") { model.zoom(nil) }
+            Button("Tamanho real") { target.zoom(nil) }
                 .keyboardShortcut("0")
             Divider()
         }
         CommandMenu("Navegar") {
-            Button("Voltar") { model.goBack() }
+            Button("Voltar") { target.goBack() }
                 .keyboardShortcut("[")
-            Button("Avançar") { model.goForward() }
+            Button("Avançar") { target.goForward() }
                 .keyboardShortcut("]")
             Divider()
-            Button("Próxima página") { model.nextPage(backwards: false) }
+            Button("Próxima página") { target.nextPage(backwards: false) }
                 .keyboardShortcut(.tab, modifiers: .control)
-            Button("Página anterior") { model.nextPage(backwards: true) }
+            Button("Página anterior") { target.nextPage(backwards: true) }
                 .keyboardShortcut(.tab, modifiers: [.control, .shift])
-            Button("Página de origem") { model.parentPage() }
+            Button("Página de origem") { target.parentPage() }
                 .keyboardShortcut(.upArrow, modifiers: [.command, .option])
             Divider()
-            Button("Histórico") { model.historyVisible = true }
+            Button("Histórico") { target.historyVisible = true }
                 .keyboardShortcut("y")
         }
     }

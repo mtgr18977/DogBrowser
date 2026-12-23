@@ -7,11 +7,18 @@ import UniformTypeIdentifiers
 struct SidebarView: View {
     @EnvironmentObject var model: BrowserModel
     @Environment(\.colorScheme) var scheme
+    @Environment(\.openWindow) private var openWindow
     @FocusState private var searchFocused: Bool
 
     var body: some View {
         let theme = DogTheme(model.appearance, scheme: scheme)
         VStack(spacing: 0) {
+            if model.isPrivate {
+                Label("Janela anônima", systemImage: "eyeglasses")
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(theme.accentColor)
+                    .padding(.top, 6)
+            }
             searchField
                 .padding(.horizontal, 10)
                 .padding(.top, 6)
@@ -41,6 +48,7 @@ struct SidebarView: View {
                     Button("Nova pasta") { model.newFolder() }
                     Button("Reabrir página fechada") { model.reopenLastClosed() }
                     Button("Histórico") { model.historyVisible = true }
+                    Button("Nova janela anônima") { openWindow(id: PrivateWindow.id, value: UUID()) }
                     Divider()
                     Button("Importar favoritos…") { model.importBookmarksVisible = true }
                     Button("Importar farejada (Markdown da área de transferência)") { model.importMarkdown() }
@@ -50,7 +58,7 @@ struct SidebarView: View {
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
                 .fixedSize()
-                SettingsButton()
+                if !model.isPrivate { SettingsButton() }
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -58,7 +66,7 @@ struct SidebarView: View {
         .background(GeometryReader { geo in
             Color.clear.onChange(of: Int(geo.size.width)) { w in SidebarWidthSaver.shared.save(w, model) }
         })
-        .onReceive(NotificationCenter.default.publisher(for: .dogFocusSearch)) { _ in searchFocused = true }
+        .onReceive(NotificationCenter.default.publisher(for: .dogFocusSearch, object: model)) { _ in searchFocused = true }
     }
 
     private var searchField: some View {
@@ -118,7 +126,7 @@ final class SidebarWidthSaver {
     static let shared = SidebarWidthSaver()
     private var work: DispatchWorkItem?
     func save(_ width: Int, _ model: BrowserModel) {
-        guard width >= 200, width <= 640 else { return }
+        guard width >= 200, width <= 640, !model.isPrivate else { return }
         work?.cancel()
         let w = DispatchWorkItem { model.db.setSetting("layout.sidebarWidth", String(width)) }
         work = w
