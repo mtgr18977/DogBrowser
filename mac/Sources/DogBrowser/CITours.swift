@@ -84,8 +84,14 @@ extension SmokeTest {
         model.openFind()
         model.findText = "varanda"
         model.findTyped()
+        // The match has to stay selected after the box takes the focus, however long that takes here.
+        var selected: String?
+        for _ in 0..<20 where selected != "varanda" {
+            try await Task.sleep(nanoseconds: 500_000_000)
+            selected = try await wv.evaluateJavaScript("getSelection().toString()") as? String
+        }
         try await Task.sleep(nanoseconds: 1_000_000_000)
-        let selected = try await wv.evaluateJavaScript("getSelection().toString()") as? String
+        selected = try await wv.evaluateJavaScript("getSelection().toString()") as? String
         guard selected == "varanda" else { throw Failed(what: "find selected '\(selected ?? "nothing")'") }
         model.findText = "gato siamês"
         model.findNext()

@@ -32,12 +32,14 @@ struct FindBar: View {
         .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
         .onAppear { focus() }
         .onChange(of: model.findFocusRequest) { _ in focus() }
+        .onChange(of: focused) { now in
+            // Taking the focus makes WebKit drop the page's selection, so a search in the box runs again after it.
+            if now { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { model.findTyped() } }
+        }
         .onChange(of: model.findText) { _ in model.findTyped() }
     }
 
-    /// Taking the focus makes WebKit drop the page's selection, so a search left in the box runs again after it.
     private func focus() {
-        DispatchQueue.main.async { focused = true }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { model.findTyped() }
+        if focused { model.findTyped() } else { DispatchQueue.main.async { focused = true } }
     }
 }
