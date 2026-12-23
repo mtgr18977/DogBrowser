@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
 from . import __version__, services
 from .core import bookmarks, conf, markdown, stamp
 from .core.appearance import ACCENTS, THEMES
+from .core.profiles import Profile, Profiles
 from .core.router import Action, Origin, Request, Router
 from .core.sites import PopupPolicy, SiteRule, SiteRules
 from .core.store import Store
@@ -49,7 +50,7 @@ from .core.urls import (
     is_web,
     is_web_or_blank,
 )  # fmt: skip
-from .dialogs import BookmarksDialog, ShareScreenDialog
+from .dialogs import BookmarksDialog, ProfileDialog, ShareScreenDialog
 from .panels import DownloadManager, DownloadsPanel, ElidedLabel, HistoryPanel, size_text
 from .sidebar import TreeModel, TreeView
 from .theme import Theme, icon, pixmap, swatch
@@ -100,6 +101,10 @@ _PERMISSIONS = {
     _P.LocalFontsAccess: "ver as fontes instaladas",
 }
 _SCREEN = (_P.DesktopVideoCapture, _P.DesktopAudioVideoCapture)
+
+
+def _menu_text(text: str) -> str:
+    return text.replace("&", "&&")  # a single one would underline the next letter
 
 
 class AddressBox(QLineEdit):
@@ -159,14 +164,15 @@ class AskBar(QFrame):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, data_dir: Path, cache_dir: Path):
+    def __init__(self, profiles: Profiles, profile: Profile):
         super().__init__()
-        self.setWindowTitle("Dog Browser")
+        self.profiles, self.profile = profiles, profile
+        data_dir, cache_dir = profiles.data_dir(profile), profiles.cache_dir(profile)
         self.resize(1280, 820)
         self.store = s = Store(data_dir / "dog.db")
         self.trails = TrailStore(s)
         self.sites = SiteRules(s.load_site_rules(), self._save_site_rule)
-        self.conf_link = services.ConfLink(s, self.sites, self)
+        self.conf_link = services.ConfLink(s, self.sites, self, profile.name)
         self.router = Router(self.trails, self.sites)
         if not s.get("sync.deviceId"):
             s.set("sync.deviceId", uuid.uuid4().hex[:12])
@@ -187,6 +193,7 @@ class MainWindow(QMainWindow):
         self._sidebar_before_fullscreen = True
 
         self._build()
+        self._show_profile()
         self._shortcuts()
         self.theme.changed.connect(self._restyle)
         self._restyle()
@@ -252,8 +259,9 @@ class MainWindow(QMainWindow):
         col.addWidget(self.address)
         head = QHBoxLayout()
         head.setContentsMargins(6, 6, 0, 0)
-        heading = QLabel("Farejadas", objectName="heading")
-        head.addWidget(heading, 1)
+        head.addWidget(QLabel("Farejadas", objectName="heading"))
+        self.profile_label = ElidedLabel(name="muted")
+        head.addWidget(self.profile_label, 1)
         head.addWidget(self._button("search", "Buscar nas farejadas (Ctrl+Shift+F)", self.toggle_search))
         head.addWidget(self._button("plus", "Nova farejada (Ctrl+Shift+N)", self.new_trailhead))
         col.addLayout(head)
@@ -704,7 +712,7 @@ class MainWindow(QMainWindow):
         self.site.setText(("Não seguro · " if insecure else "") + (host_of(url) or "") if web else "")
         self.site.setVisible(web)
         self.page_title.set_text(node.display_title)
-        self.setWindowTitle(f"{node.display_title} — Dog Browser")
+        self.setWindowTitle(f"{node.display_title} — {QApplication.applicationDisplayName()}")
         history = view.web_page.history() if view else None
         self.back_button.setEnabled(
             bool(history and history.canGoBack()) or self.trails.parent_page(node.id) is not None
@@ -779,7 +787,7 @@ class MainWindow(QMainWindow):
             from PySide6.QtWebEngineWidgets import QWebEngineView
 
             tools = QWebEngineView()
-            tools.setWindowTitle("Ferramentas de desenvolvedor — Dog Browser")
+            tools.setWindowTitle(f"Ferramentas de desenvolvedor — {QApplication.applicationDisplayName()}")
             tools.setProperty("node", self.current_id)
             tools.resize(1000, 640)
             tools.page().setInspectedPage(self.view.web_page)
@@ -1004,6 +1012,7 @@ class MainWindow(QMainWindow):
             a.triggered.connect(lambda _=False, i=id: self.set_appearance(accent=i))
             look.addAction(a)
         menu.addAction("Endereço de busca…", self._choose_search)
+        self._profiles_menu(menu)
 
         sync = menu.addMenu("Sincronização")
         if self.sync.sync:
@@ -1037,6 +1046,80 @@ class MainWindow(QMainWindow):
         menu.addAction("Sobre o Dog Browser", self._about)
         menu.addAction("Sair\tCtrl+Q", self.close)
         menu.exec(self._above(self.menu_button, menu))
+
+    def _profiles_menu(self, parent: QMenu) -> None:
+        profiles = self.profiles.all  # from the file: another window may have changed it
+        menu = parent.addMenu(f"Perfil: {_menu_text(self.profile.display_name)}")
+        for p in profiles:
+            a = menu.addAction(_menu_text(p.display_name))
+            a.setCheckable(True)
+            a.setChecked(p.id == self.profile.id)
+            a.setEnabled(p.id != self.profile.id)
+            a.triggered.connect(lambda _=False, p=p: self.open_profile(p))
+        menu.addSeparator()
+        menu.addAction("Novo perfil…", self._new_profile)
+        menu.addAction("Renomear este perfil…", self._rename_profile)
+        if others := [p for p in profiles if not p.is_default and p.id != self.profile.id]:
+            delete = menu.addMenu("Apagar um perfil")
+            for p in others:
+                delete.addAction(_menu_text(p.display_name), lambda p=p: self._delete_profile(p))
+
+    def _show_profile(self) -> None:
+        """Which profile this window is, once there is more than one."""
+        many = len(self.profiles.all) > 1
+        self.profile_label.set_text(f"· {self.profile.display_name}" if many else "")
+        QApplication.setApplicationDisplayName("Dog Browser" + (f" · {self.profile.name}" if many else ""))
+        self._refresh_page_info()
+
+    def open_profile(self, profile: Profile) -> None:
+        if not services.open_profile(self.profiles, profile):
+            self.notify(f"Não deu para abrir o perfil {profile.name}.")
+
+    def _new_profile(self) -> None:
+        dialog = ProfileDialog(parent=self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        try:
+            profile = self.profiles.create(dialog.name.text(), dialog.emoji.text())
+        except OSError as e:
+            QMessageBox.warning(self, "Novo perfil", f"Não deu para criar: {e.strerror}")
+            return
+        self._show_profile()
+        self.open_profile(profile)
+
+    def _rename_profile(self) -> None:
+        dialog = ProfileDialog(self.profile, self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            try:
+                self.rename_profile(dialog.name.text(), dialog.emoji.text())
+            except OSError as e:
+                QMessageBox.warning(self, "Renomear perfil", f"Não deu para renomear: {e.strerror}")
+
+    def rename_profile(self, name: str, emoji: str) -> None:
+        self.profile = self.profiles.rename(self.profile.id, name, emoji)
+        self.conf_link.profile_name = self.profile.name
+        self.conf_link.changed()
+        self._show_profile()
+
+    def _delete_profile(self, profile: Profile) -> None:
+        box = QMessageBox(QMessageBox.Icon.Warning, "Apagar perfil", f"Apagar o perfil {profile.display_name}?",
+                          parent=self, textFormat=Qt.TextFormat.PlainText)  # fmt: skip
+        box.setInformativeText(
+            "Apaga as farejadas, o histórico, os logins e os cookies desse perfil neste computador. Não dá para "
+            "desfazer. Os arquivos baixados, a pasta de sincronização e o .conf ligado a ele ficam."
+        )
+        yes = box.addButton("Apagar", QMessageBox.ButtonRole.DestructiveRole)
+        box.setDefaultButton(box.addButton("Cancelar", QMessageBox.ButtonRole.RejectRole))
+        box.exec()
+        if box.clickedButton() is not yes:
+            return
+        try:
+            services.delete_profile(self.profiles, profile)
+        except OSError as e:
+            QMessageBox.warning(self, "Apagar perfil", f"Não deu para apagar. {e.strerror or e}")
+            return
+        self._show_profile()
+        self.notify(f"Perfil {profile.name} apagado.")
 
     def _choose_emoji(self, node: Node) -> None:
         text, ok = QInputDialog.getText(self, "Emoji", "Um emoji para este item (vazio tira):", text=node.emoji or "")
@@ -1098,11 +1181,7 @@ class MainWindow(QMainWindow):
     def _choose_sync_folder(self) -> None:
         folder = QFileDialog.getExistingDirectory(self, "Pasta sincronizada (Google Drive, Syncthing, Dropbox…)")
         if folder:
-            # Windows and Mac keep their files in a "DogBrowser" folder: join it instead of starting another.
-            path = Path(folder)
-            if path.name != "DogBrowser":
-                path /= "DogBrowser"
-            self.sync.enable(str(path))
+            self.sync.enable(str(self.profile.sync_folder(Path(folder))))
             self._sync_report()
 
     def _sync_now(self) -> None:
@@ -1118,13 +1197,18 @@ class MainWindow(QMainWindow):
                 "Sincronizado. " + ("Nenhum outro computador ainda." if not n else f"Outros computadores: {n}.")
             )
 
+    def _conf_file(self) -> Path:
+        return Path.home() / (
+            "dog.conf" if self.profile.is_default else f"dog-{self.profile.id.rsplit('-', 1)[0]}.conf"
+        )
+
     def _export_conf(self) -> None:
         path, _ = QFileDialog.getSaveFileName(
-            self, "Exportar configurações", str(Path.home() / "dog.conf"), "Configurações (*.conf)"
+            self, "Exportar configurações", str(self._conf_file()), "Configurações (*.conf)"
         )
         if path:
             try:
-                Path(path).write_text(conf.export(self.store.get, self.sites.user_rules), encoding="utf-8")
+                Path(path).write_text(self.conf_link.text(), encoding="utf-8")
                 self.notify(f"Configurações salvas em {os.path.basename(path)}.")
             except OSError as e:
                 QMessageBox.warning(self, "Exportar configurações", f"Não deu para salvar: {e.strerror}")
@@ -1146,7 +1230,7 @@ class MainWindow(QMainWindow):
 
     def _link_conf(self) -> None:
         path, _ = QFileDialog.getSaveFileName(
-            self, "Escolha um .conf ou dê nome a um novo", str(self.conf_link.path or Path.home() / "dog.conf"),
+            self, "Escolha um .conf ou dê nome a um novo", str(self.conf_link.path or self._conf_file()),
             "Configurações (*.conf)", options=QFileDialog.Option.DontConfirmOverwrite)  # fmt: skip
         if not path:
             return

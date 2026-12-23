@@ -10,7 +10,7 @@ Atualizada em 23/12/2026, na versão v0.1.71.
 | [Testar em máquinas reais](#testar-em-máquinas-reais) | 10 |
 | [Windows](#windows) | 2 |
 | [Mac](#mac) | 11 |
-| [Linux](#linux) | 3 |
+| [Linux](#linux) | 2 |
 | [Segurança](#segurança) | 2 |
 
 **Esforço** é uma estimativa: *pequeno* cabe em um PR com outros itens, *médio* pede um PR só dele, *grande* pede mais de um PR ou um estudo antes.
@@ -71,7 +71,6 @@ O app do Mac é o que está mais longe do Windows.
 
 | # | Tarefa | Hoje | Esforço |
 |---|---|---|---|
-| L3 | [Perfis](perfis-e-conf.md) | Não existem | Grande |
 | L6 | Netflix, Spotify e outros com DRM | Não tocam. O Qt WebEngine não traz o Widevine, então é preciso estudar | Grande |
 | L7 | Guardar senhas | O Qt WebEngine não guarda. É preciso escolher como | Grande |
 

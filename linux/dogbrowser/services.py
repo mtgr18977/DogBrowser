@@ -1,4 +1,4 @@
-"""Around the browser: sync timing, updates, and being the default browser."""
+"""Around the browser: sync timing, the .conf link, updates, being the default browser, and other profiles."""
 
 from __future__ import annotations
 
@@ -10,15 +10,17 @@ import re
 import shlex
 import shutil
 import socket
+import sys
 import time
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import QFileSystemWatcher, QObject, QProcess, QTimer, QUrl, Signal
+from PySide6.QtCore import QFileSystemWatcher, QLockFile, QObject, QProcess, QTimer, QUrl, Signal
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 
 from . import __version__
 from .core import conf
+from .core.profiles import Profile, Profiles
 from .core.sync import FolderSync
 
 log = logging.getLogger(__name__)
@@ -107,9 +109,10 @@ class ConfLink(QObject):
 
     applied = Signal(list)  # the file changed settings here; its warnings
 
-    def __init__(self, store, sites, parent=None):
+    def __init__(self, store, sites, parent=None, profile_name: str = ""):
         super().__init__(parent)
         self._store, self._sites = store, sites
+        self.profile_name = profile_name
         self._reading = False
         self.error: str | None = None
         self._watcher = QFileSystemWatcher(self)
@@ -207,11 +210,14 @@ class ConfLink(QObject):
         except OSError as e:
             self._failed(e)  # the next change tries again
 
+    def text(self) -> str:
+        return conf.export(self._store.get, self._sites.user_rules, self.profile_name)
+
     def _export(self, path: Path) -> None:
         path = path.resolve()  # a dotfiles link stays a link
         temp = path.with_name(path.name + ".tmp")
         try:
-            temp.write_text(conf.export(self._store.get, self._sites.user_rules), encoding="utf-8")
+            temp.write_text(self.text(), encoding="utf-8")
             os.replace(temp, path)
         finally:
             temp.unlink(missing_ok=True)
@@ -328,3 +334,28 @@ def make_default_browser() -> bool:
     p.start("xdg-settings", ["set", "default-web-browser", DESKTOP_FILE])
     p.waitForFinished(5000)
     return is_default_browser()
+
+
+def profile_lock(data_dir: Path) -> QLockFile:
+    """Held by the Dog that has this profile open. Only a dead process makes it stale, never its age."""
+    lock = QLockFile(str(data_dir / "dog.lock"))
+    lock.setStaleLockTime(0)
+    return lock
+
+
+def open_profile(profiles: Profiles, profile: Profile) -> bool:
+    """Starts this same Dog again for another profile. If it is already open, that one comes forward."""
+    program, *args = sys.orig_argv[: len(sys.orig_argv) - len(sys.argv) + 1]
+    if profiles.cache_root.parent == profiles.data_root:  # only --data-dir puts one inside the other
+        args += ["--data-dir", str(profiles.data_root)]
+    started, _ = QProcess.startDetached(program, [*args, "--profile", profile.id])
+    return started
+
+
+def delete_profile(profiles: Profiles, profile: Profile) -> None:
+    """Raises OSError if it is open or a folder cannot be deleted."""
+    folder = profiles.data_dir(profile)
+    lock = profile_lock(folder)
+    if folder.exists() and not lock.tryLock(100):
+        raise OSError(f"Feche a janela do perfil {profile.name} e tente de novo.")
+    profiles.delete(profile)

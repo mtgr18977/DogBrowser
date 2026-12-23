@@ -42,6 +42,7 @@ O atalho de navegador do Omarchy abre o navegador padrão do sistema. Então bas
 | Temas | sistema, claro, escuro e 6 cores. "Sistema" acompanha o claro/escuro do Omarchy |
 | Banco local, sincronização e `.conf` | os mesmos formatos, então dá para usar a mesma pasta em Windows, Mac e Linux |
 | Favoritos | importa do Chromium, Chrome, Brave, Edge e Vivaldi, ou de um HTML exportado |
+| [Perfis](perfis-e-conf.md) | cada um na sua janela, com logins e farejadas próprios. `dogbrowser --profile trabalho` abre direto |
 | Ligar o app a um `.conf` | sim, e aqui o Dog também aplica na hora o que você editar no arquivo |
 | Atalhos | os mesmos, e [mais alguns](atalhos.md#só-no-linux); `F1` mostra todos |
 
@@ -50,7 +51,6 @@ O atalho de navegador do Omarchy abre o navegador padrão do sistema. Então bas
 | Assunto | Windows | Linux |
 |---|---|---|
 | Motor | WebView2 (Edge) | Qt WebEngine (Chromium) |
-| Perfis | sim | ainda não |
 | Senhas salvas | sim | não: o Qt WebEngine não guarda senhas. Os logins continuam abertos entre uma sessão e outra |
 | Netflix, Spotify e outros com DRM | sim | não, sem instalar o Widevine à parte |
 | Google Drive | pasta do app oficial | o Google não tem app para Linux; use uma pasta do Syncthing, Dropbox ou rclone |
@@ -72,6 +72,7 @@ Só a página na tela pode pedir, e a resposta vale para aquela vez. Para parar,
 |---|---|
 | Farejadas, histórico, cookies e logins | `~/.local/share/dogbrowser` |
 | Cache, ícones e listas do bloqueador | `~/.cache/dogbrowser` |
+| Outros perfis | `profiles/<id>`, dentro dessas duas pastas |
 
 ## Se algo der errado
 
@@ -108,11 +109,11 @@ dbus-run-session -- scripts/portal-smoke-test.sh /tmp/portal.txt    # o pacote i
 
 | Arquivo | O que faz |
 |---|---|
-| `dogbrowser/core/` | Árvore, roteador, SQLite, sincronização, favoritos, Markdown, `.conf` e cores. Sem Qt, coberto por testes |
+| `dogbrowser/core/` | Árvore, roteador, SQLite, sincronização, perfis, favoritos, Markdown, `.conf` e cores. Sem Qt, coberto por testes |
 | `dogbrowser/adblock.py` | O `native/dogblock` por ctypes, mais o download e o cache das listas |
 | `dogbrowser/web.py` | Perfil do Chromium, filtro de requisições, páginas vivas e popups |
 | `dogbrowser/window.py` | A janela e as ações |
-| `dogbrowser/services.py` | Sincronização, ligação com o `.conf`, atualizações e navegador padrão |
+| `dogbrowser/services.py` | Sincronização, ligação com o `.conf`, atualizações, navegador padrão e janelas de outros perfis |
 | `dogbrowser/sidebar.py`, `panels.py`, `dialogs.py`, `theme.py` | Farejadas, histórico e downloads, perguntas, cores e ícones |
 
 Os scripts que rodam nas páginas (`page-script.js` e o modo de leitura) são os mesmos arquivos do app Windows. No Linux eles rodam num mundo JavaScript separado, que a página não enxerga.
