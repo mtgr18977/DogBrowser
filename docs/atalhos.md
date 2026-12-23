@@ -17,6 +17,7 @@ No Windows e no Linux, `F1` (ou Menu > **Atalhos de teclado**) mostra a lista de
 | `Ctrl+W` | Fechar a página (e as de baixo) |
 | `Ctrl+Shift+T` | Reabrir a última fechada |
 | `Ctrl+Shift+N` | Nova farejada |
+| `Ctrl+Shift+P` | Nova [janela anônima](janela-anonima.md) |
 | `Ctrl+Shift+B` | Mostrar ou esconder a barra lateral |
 | `Delete` / `F2` (na árvore) | Fechar / renomear |
 | `Ctrl+H` | Histórico |
@@ -30,7 +31,6 @@ No Windows e no Linux, `F1` (ou Menu > **Atalhos de teclado**) mostra a lista de
 
 | Atalho | O que faz |
 |---|---|
-| `Ctrl+Shift+P` | Nova [janela anônima](janela-anonima.md) |
 | `Ctrl+Shift+R` | Recarregar sem usar o cache |
 | `Ctrl+P` | Imprimir ou salvar em PDF |
 | `F11` | Tela cheia |
@@ -52,6 +52,7 @@ Quando a página não tem mais histórico, `Alt+←` vai para a página de onde 
 | `⌘W` | Fechar a página (e as de baixo) |
 | `⇧⌘T` | Reabrir a última fechada |
 | `⇧⌘N` | Nova farejada |
+| `⇧⌘P` | Nova [janela anônima](janela-anonima.md) |
 | `⌃⌘S` | Mostrar ou esconder a barra lateral |
 | `⌘Y` | Histórico |
 | `⌘+` / `⌘-` / `⌘0` | Zoom |
