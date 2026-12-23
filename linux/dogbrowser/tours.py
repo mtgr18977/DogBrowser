@@ -213,10 +213,14 @@ def _smoke(window, notes: list[str]) -> Generator:
     assert window.current_id == child, "um endereço já aberto deveria só ganhar foco"
     notes.append("farejadas: filha, target=_blank, fechar, reabrir e focar a que já existe")
 
-    QApplication.clipboard().setText(f"- [Massa]({base}/massa)\n  - Notas\n")
-    window.import_markdown()
+    pasted = f"- [Massa]({base}/massa)\n  - Notas\n"
+    if QApplication.platformName() == "xcb":  # Wayland gives the clipboard only to a window the user has touched
+        QApplication.clipboard().setText(pasted)
+        pasted = QApplication.clipboard().text()
+    window.import_markdown(pasted)
     imported = window.current
     assert [n.title for n in window.trails.descendants(imported.id)] == ["Massa", "Notas"], "importar Markdown"
+    window.select(root)
     window.trails.delete(imported.id)
     menu = QMenu(window)
     window._site_actions(menu, "127.0.0.1")

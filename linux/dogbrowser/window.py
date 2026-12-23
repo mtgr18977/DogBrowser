@@ -986,7 +986,8 @@ class MainWindow(QMainWindow):
         menu.addAction("Nova farejada", self.new_trailhead)
         menu.addAction("Nova pasta", lambda: self._new_named(self.trails.create_folder("Nova pasta")))
         menu.addAction("Importar favoritos…", self._import_bookmarks)
-        menu.addAction("Importar farejada (Markdown da área de transferência)", self.import_markdown)
+        menu.addAction("Importar farejada (Markdown da área de transferência)",
+                       lambda: self.import_markdown(QApplication.clipboard().text()))  # fmt: skip
         menu.addSeparator()
         look = menu.addMenu("Aparência")
         modes, colors = QActionGroup(menu), QActionGroup(menu)
@@ -1209,8 +1210,8 @@ class MainWindow(QMainWindow):
         links = sum(b.links for b in found)
         self.notify("1 favorito importado." if links == 1 else f"{links} favoritos importados.")
 
-    def import_markdown(self) -> None:
-        if head := markdown.add_to_tree(self.trails, QApplication.clipboard().text(), "Importada"):
+    def import_markdown(self, text: str) -> None:
+        if head := markdown.add_to_tree(self.trails, text, "Importada"):
             self.select(head.id)
             self.notify("Lista importada numa farejada nova.")
         else:
