@@ -38,12 +38,32 @@ struct MainView: View {
         .animation(.easeOut(duration: 0.15), value: model.commandBoxVisible)
         .animation(.easeOut(duration: 0.2), value: model.toast)
         .sheet(isPresented: $model.historyVisible) { HistoryView() }
+        .sheet(isPresented: $model.importBookmarksVisible) { ImportBookmarksView() }
+        .modifier(EmojiPrompt())
         .onOpenURL { url in model.navigate(typed: url.absoluteString) } // links from other apps, when Dog Browser is the default browser
         .frame(minWidth: 760, minHeight: 480)
     }
 
     private var sidebarWidth: CGFloat {
         CGFloat(Int(model.db.getSetting("layout.sidebarWidth") ?? "") ?? 280)
+    }
+}
+
+/// Escolher emoji: a small prompt, as on Windows. ⌃⌘Space opens the system's picker.
+struct EmojiPrompt: ViewModifier {
+    @EnvironmentObject var model: BrowserModel
+    @State private var text = ""
+
+    func body(content: Content) -> some View {
+        content
+            .alert("Emoji", isPresented: Binding(get: { model.emojiId != nil }, set: { if !$0 { model.emojiId = nil } }), presenting: model.emojiId) { id in
+                TextField("Emoji", text: $text)
+                Button("Salvar") { model.setEmoji(id, text) }
+                Button("Cancelar", role: .cancel) {}
+            } message: { _ in
+                Text("⌃⌘Espaço abre os emojis do sistema. Deixe vazio para remover.")
+            }
+            .onChange(of: model.emojiId) { id in text = id.flatMap(model.trails.get)?.emoji ?? "" }
     }
 }
 
@@ -81,6 +101,11 @@ struct DetailView: View {
                         .animation(.linear(duration: 0.2), value: model.progress)
                 }
                 .frame(height: 2)
+            }
+            if model.findVisible, model.currentNode?.kind == .page {
+                FindBar()
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
     }
@@ -131,6 +156,14 @@ struct BrowserToolbar: ToolbarContent {
                 Image(systemName: model.isLoading ? "xmark" : "arrow.clockwise")
             }
             .help(model.isLoading ? "Parar" : "Recarregar (⌘R)")
+            Button { model.toggleReader() } label: {
+                Image(systemName: model.readerOpen ? "book.fill" : "book")
+                    .opacity(model.readerOpen || model.looksReadable ? 1 : 0.5)
+            }
+            .help(model.readerOpen ? "Sair do modo de leitura (⇧⌘R ou Esc)"
+                : model.looksReadable ? "Modo de leitura (⇧⌘R)"
+                : "Modo de leitura (⇧⌘R). Esta página não parece um artigo, mas dá para tentar.")
+            .disabled(!UrlSafety.isWeb(model.pageUrl))
             SiteMenu()
         }
     }

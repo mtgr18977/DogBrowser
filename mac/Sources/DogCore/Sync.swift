@@ -96,8 +96,8 @@ public struct SyncResult: Equatable {
 public final class FolderSync {
     /// Settings that follow the user between computers. Device-specific ones (folder, device id) do not.
     public static let syncedSettingKeys: Set<String> = ["adblock.enabled", "search.template"]
-    /// Settings under these prefixes also sync (theme, accent color...).
-    public static let syncedSettingPrefixes = ["appearance."]
+    /// Settings under these prefixes also sync (theme, accent color, reading mode...).
+    public static let syncedSettingPrefixes = ["appearance.", ReaderSettings.keyPrefix]
 
     public static func isSyncedSetting(_ key: String) -> Bool {
         syncedSettingKeys.contains(key) || syncedSettingPrefixes.contains { key.hasPrefix($0) }

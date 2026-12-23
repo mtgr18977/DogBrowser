@@ -9,7 +9,7 @@ Atualizada em 23/12/2026, na versão v0.1.71.
 | [Assinatura](#assinatura) | 3 |
 | [Testar em máquinas reais](#testar-em-máquinas-reais) | 10 |
 | [Windows](#windows) | 2 |
-| [Mac](#mac) | 11 |
+| [Mac](#mac) | 6 |
 | [Linux](#linux) | 2 |
 | [Segurança](#segurança) | 2 |
 
@@ -55,15 +55,10 @@ O app do Mac é o que está mais longe do Windows.
 
 | # | Tarefa | Hoje | Esforço |
 |---|---|---|---|
-| M1 | Procurar na página | Não existe | Pequeno |
-| M2 | [Modo de leitura](modo-de-leitura.md) | Não existe | Médio |
 | M3 | Aviso de versão nova e atualização pelo app | Baixar o `.dmg` à mão | Médio |
 | M4 | Painel de downloads | Os arquivos vão para a pasta Downloads | Médio |
-| M5 | Arrastar itens na árvore | Mover para cima e para baixo, pelo menu | Médio |
 | M6 | [Perfis](perfis-e-conf.md) | Não existem | Grande |
 | M7 | Manter o app ligado a um `.conf` | Exportar e importar | Pequeno |
-| M8 | Importar favoritos | Chegam pela sincronização | Médio |
-| M9 | Emoji nos itens, copiar e importar farejada em Markdown | Não existe | Pequeno |
 | M10 | Contador de itens bloqueados | Não existe. O WebKit não avisa o app do que bloqueou, então é preciso estudar | Grande |
 | M11 | Bloquear anúncios dentro dos vídeos do YouTube | Ainda passam. O WebKit não roda os scriptlets das listas, então é preciso estudar | Grande |
 

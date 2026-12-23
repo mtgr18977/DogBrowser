@@ -38,6 +38,15 @@ final class BrowserModel: ObservableObject {
     @Published var commandText = ""
     @Published var renamingId: Int64?
     @Published var historyVisible = false
+    @Published var importBookmarksVisible = false
+    /// The item whose emoji is being chosen.
+    @Published var emojiId: Int64?
+
+    // Procurar na página.
+    @Published var findVisible = false
+    @Published var findText = ""
+    @Published var findFailed = false
+    @Published var findFocusRequest = 0
     @Published var toast: String?
     @Published var sidebarVisibility: NavigationSplitViewVisibility = .all
 
@@ -48,6 +57,8 @@ final class BrowserModel: ObservableObject {
     @Published var canGoForward = false
     @Published var isLoading = false
     @Published var progress: Double = 0
+    @Published var readerOpen = false
+    @Published var looksReadable = false
 
     private var saveStateWork: DispatchWorkItem?
     private var toastWork: DispatchWorkItem?
@@ -121,7 +132,10 @@ final class BrowserModel: ObservableObject {
 
     var searchResults: [TrailSearchResult] { TrailSearch.search(trails, searchText, max: 60) }
 
+    private var importing = false
+
     private func treeChanged(_ change: TrailChange) {
+        if importing { return } // hundreds of new items: one update at the end
         if change.kind == .added, let p = change.node.parentId { expanded.insert(p) }
         rebuildRows()
         if change.node.id == currentId { refreshPageInfo() }
@@ -145,6 +159,7 @@ final class BrowserModel: ObservableObject {
     /// Shows a node: a page gets its web view (created and loaded if needed).
     func select(_ id: Int64) {
         guard let node = trails.get(id), node.isOpen else { return }
+        if id != currentId { closeFind() }
         currentId = id
         // Make sure the row is visible.
         for a in trails.ancestors(of: id) where !expanded.contains(a.id) { expanded.insert(a.id) }
@@ -169,6 +184,8 @@ final class BrowserModel: ObservableObject {
         canGoForward = wv?.canGoForward ?? false
         isLoading = wv?.isLoading ?? false
         progress = wv?.estimatedProgress ?? 0
+        readerOpen = wv?.readerOpen ?? false
+        looksReadable = wv?.looksReadable ?? false
     }
 
     private func scheduleSaveState() {
@@ -256,6 +273,54 @@ final class BrowserModel: ObservableObject {
         try? trails.move(id, to: node.parentId, index: target)
     }
 
+    /// An item dragged in the sidebar was dropped on another one.
+    func drop(_ id: Int64, on target: Int64, _ place: TrailStore.DropPlace) {
+        do {
+            try trails.drop(id, on: target, place, isExpanded: expanded.contains(target))
+            if place == .into, !expanded.contains(target) { toggleExpanded(target) }
+        } catch {
+            showToast("Não dá para mover um item para dentro dele mesmo.")
+        }
+    }
+
+    func setEmoji(_ id: Int64, _ emoji: String) { trails.setEmoji(id, emoji) }
+
+    func copyMarkdown(_ id: Int64) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(MarkdownTrails.export(trails, id), forType: .string)
+        showToast("Copiado como Markdown.")
+    }
+
+    func importMarkdown() {
+        let text = NSPasteboard.general.string(forType: .string) ?? ""
+        let found = importFarejada {
+            let head = trails.createTrailhead(title: "Importada")
+            if !MarkdownTrails.importList(trails, into: head.id, text).isEmpty { return head }
+            trails.delete(head.id)
+            return nil
+        }
+        showToast(found ? "Lista importada numa farejada nova."
+                        : "Não há uma lista em Markdown na área de transferência. Copie a lista e tente de novo.")
+    }
+
+    /// False when the file has no links.
+    func importBookmarks(from file: URL, title: String) throws -> Bool {
+        let bookmarks = try BookmarkImport.parse(Data(contentsOf: file))
+        return importFarejada { BookmarkImport.importInto(trails, bookmarks, title: title) }
+    }
+
+    /// Adds many items at once, then shows the new farejada open, with its folders closed.
+    private func importFarejada(_ add: () -> TrailNode?) -> Bool {
+        importing = true
+        let head = add()
+        importing = false
+        guard let head else { return false }
+        expanded.insert(head.id)
+        select(head.id)
+        sync.schedulePush()
+        return true
+    }
+
     func nextPage(backwards: Bool) {
         if let n = trails.nextOpenPage(after: currentId, backwards: backwards) { select(n.id) }
     }
@@ -276,6 +341,47 @@ final class BrowserModel: ObservableObject {
         guard let wv = currentId.flatMap({ pages.liveViews[$0] }) else { return }
         wv.pageZoom = factor.map { min(max(wv.pageZoom * $0, 0.3), 3) } ?? 1
     }
+
+    // MARK: find in page and reading mode
+
+    private var currentView: DogWebView? { currentId.flatMap { pages.liveViews[$0] } }
+
+    func openFind() {
+        guard currentView != nil else { return }
+        findVisible = true
+        findFocusRequest += 1
+    }
+
+    func closeFind() {
+        guard findVisible else { return }
+        findVisible = false
+        findFailed = false
+        if let wv = currentView { wv.window?.makeFirstResponder(wv) }
+    }
+
+    /// While typing, the search starts again from the current match instead of jumping to the next one.
+    func findTyped() {
+        currentView?.evaluateJavaScript("getSelection().rangeCount && getSelection().collapseToStart()", in: nil, in: .defaultClient) { [weak self] _ in
+            MainActor.assumeIsolated { self?.findNext() }
+        }
+    }
+
+    func findNext(backwards: Bool = false) {
+        guard let wv = currentView else { return }
+        guard !findText.isEmpty else { findFailed = false; return }
+        let options = WKFindConfiguration()
+        options.backwards = backwards
+        wv.find(findText, configuration: options) { [weak self] result in
+            MainActor.assumeIsolated { self?.findFailed = !result.matchFound }
+        }
+    }
+
+    func toggleReader() {
+        guard let wv = currentView, UrlSafety.isWeb(pageUrl) else { return }
+        pages.toggleReader(wv)
+    }
+
+    var appIsDark: Bool { appearance.isDark(systemIsDark: systemIsDark) }
 
     // MARK: per-site rules (toolbar menu)
 
@@ -319,6 +425,7 @@ final class BrowserModel: ObservableObject {
             applyAppearance()
         }
         adblock.enabledChanged()
+        pages.refreshReaders()
         objectWillChange.send()
     }
 

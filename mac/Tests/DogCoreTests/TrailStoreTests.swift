@@ -98,4 +98,24 @@ final class TrailStoreTests: XCTestCase {
         XCTAssertEqual(h.last?.title, "A")
         XCTAssertEqual(db.recentHistory(matching: "A2").count, 1)
     }
+
+    func testDropPlacesItemsLikeTheOtherSystems() throws {
+        let store = TrailStore(repo: InMemoryTrailRepository())
+        let head = store.createTrailhead(title: "H")
+        let ids = ["a", "b", "c"].map { store.addChildPage(parentId: head.id, url: "https://\($0).com", title: $0).id }
+        func titles(_ parent: Int64) -> [String] { store.children(of: parent).map(\.title) }
+
+        try store.drop(ids[0], on: ids[2], .after, isExpanded: false)
+        XCTAssertEqual(titles(head.id), ["b", "c", "a"])
+        try store.drop(ids[0], on: ids[1], .before, isExpanded: false)
+        XCTAssertEqual(titles(head.id), ["a", "b", "c"])
+        try store.drop(ids[2], on: ids[0], .into, isExpanded: false)
+        try store.drop(ids[1], on: ids[0], .after, isExpanded: true)
+        XCTAssertEqual(titles(head.id), ["a"])
+        XCTAssertEqual(titles(ids[0]), ["b", "c"], "the gap below an open row is its first child's place")
+
+        XCTAssertThrowsError(try store.drop(head.id, on: ids[1], .into, isExpanded: false))
+        try store.drop(ids[0], on: ids[0], .into, isExpanded: true)
+        XCTAssertEqual(titles(head.id), ["a"])
+    }
 }

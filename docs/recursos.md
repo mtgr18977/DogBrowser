@@ -13,12 +13,12 @@ O Dog Browser é feito de três apps nativos que usam o mesmo formato de dados. 
 | Reabrir páginas fechadas (30 dias) | ✓ | ✓ | ✓ |
 | Web apps com links no lugar e regras por site | ✓ | ✓ | ✓ |
 | Popups de login e pagamento | ✓ | ✓ | ✓ |
-| Arrastar itens na árvore | ✓ | ◐ mover para cima e para baixo, pelo menu | ✓ |
-| Emoji nos itens da árvore | ✓ | ✗ | ✓ |
-| Copiar farejada como Markdown | ✓ | ✗ | ✓ |
-| Importar farejada de Markdown | ✓ | ✗ | ✓ |
-| Procurar na página | ✓ | ✗ | ✓ |
-| [Modo de leitura](modo-de-leitura.md) | ✓ | ✗ | ✓ |
+| Arrastar itens na árvore | ✓ | ✓ | ✓ |
+| Emoji nos itens da árvore | ✓ | ✓ | ✓ |
+| Copiar farejada como Markdown | ✓ | ✓ | ✓ |
+| Importar farejada de Markdown | ✓ | ✓ | ✓ |
+| Procurar na página | ✓ | ✓ | ✓ |
+| [Modo de leitura](modo-de-leitura.md) | ✓ | ✓ | ✓ |
 | Páginas mantidas carregadas | 6 | 12 | 6 |
 
 ## Bloqueador
@@ -40,7 +40,7 @@ O Dog Browser é feito de três apps nativos que usam o mesmo formato de dados. 
 | Exportar e importar [.conf](perfis-e-conf.md) | ✓ | ✓ | ✓ |
 | Manter o app ligado a um `.conf` | ✓ | ✗ | ✓ |
 | [Perfis](perfis-e-conf.md) | ✓ | ✗ | ✓ |
-| Importar favoritos de outros navegadores | ✓ | ✗ | ✓ |
+| Importar favoritos de outros navegadores | ✓ | ✓ | ✓ |
 | Histórico com busca (90 dias) | ✓ | ✓ | ✓ |
 | Lista de downloads | ✓ | ✗ os arquivos vão para a pasta Downloads | ✓ |
 | Temas e 6 cores de destaque | ✓ | ✓ | ✓ |

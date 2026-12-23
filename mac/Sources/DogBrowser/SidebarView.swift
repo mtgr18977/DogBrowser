@@ -1,6 +1,7 @@
 import AppKit
 import DogCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The Farejadas tree: no tabs, every page sits under the page it was opened from.
 struct SidebarView: View {
@@ -40,6 +41,9 @@ struct SidebarView: View {
                     Button("Nova pasta") { model.newFolder() }
                     Button("Reabrir página fechada") { model.reopenLastClosed() }
                     Button("Histórico") { model.historyVisible = true }
+                    Divider()
+                    Button("Importar favoritos…") { model.importBookmarksVisible = true }
+                    Button("Importar farejada (Markdown da área de transferência)") { model.importMarkdown() }
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
@@ -141,6 +145,7 @@ struct TreeRowView: View {
     let row: TreeRow
     let theme: DogTheme
     @State private var hovering = false
+    @State private var dropPlace: TrailStore.DropPlace?
     @State private var editText = ""
     @FocusState private var editing: Bool
 
@@ -195,7 +200,7 @@ struct TreeRowView: View {
         }
         .padding(.leading, CGFloat(row.depth) * 14 + 4)
         .padding(.trailing, 6)
-        .frame(height: 28)
+        .frame(height: Self.height)
         .background(
             RoundedRectangle(cornerRadius: 6)
                 .fill(selected ? theme.selected : (hovering ? theme.hover : .clear))
@@ -205,13 +210,44 @@ struct TreeRowView: View {
         .onTapGesture(count: 2) { if row.kind != .page { model.renamingId = row.id } }
         .simultaneousGesture(TapGesture().onEnded { model.select(row.id) })
         .overlay(MiddleClickCatcher { model.close(row.id) })
+        .overlay { dropMark }
+        .onDrag {
+            let item = NSItemProvider()
+            let payload = Data(String(row.id).utf8)
+            // Only this app sees it: the row means nothing elsewhere.
+            item.registerDataRepresentation(forTypeIdentifier: UTType.dogNode.identifier, visibility: .ownProcess) { done in
+                done(payload, nil)
+                return nil
+            }
+            return item
+        }
+        .onDrop(of: [.dogNode], delegate: RowDrop(target: row.id, place: $dropPlace, model: model))
         .contextMenu { contextMenu }
         .help(row.url ?? row.title)
+    }
+
+    static let height: CGFloat = 28
+
+    /// Where the dragged item will land: a line above or below, or a frame around the row.
+    @ViewBuilder
+    private var dropMark: some View {
+        switch dropPlace {
+        case .into:
+            RoundedRectangle(cornerRadius: 6).strokeBorder(theme.accentColor, lineWidth: 2)
+        case .before, .after:
+            Rectangle().fill(theme.accentColor).frame(height: 2)
+                .padding(.leading, CGFloat(row.depth) * 14 + 4)
+                .frame(maxHeight: .infinity, alignment: dropPlace == .before ? .top : .bottom)
+        case nil:
+            EmptyView()
+        }
     }
 
     @ViewBuilder
     private var contextMenu: some View {
         Button("Renomear") { model.renamingId = row.id }
+        Button("Escolher emoji…") { model.emojiId = row.id }
+        Button("Copiar como Markdown") { model.copyMarkdown(row.id) }
         if row.kind == .page, let url = row.url {
             Button("Copiar endereço") {
                 NSPasteboard.general.clearContents()
@@ -224,6 +260,43 @@ struct TreeRowView: View {
         Button("Mover para baixo") { model.moveUpDown(row.id, by: 1) }
         Divider()
         Button(row.hasChildren ? "Fechar com as páginas abaixo" : "Fechar") { model.close(row.id) }
+    }
+}
+
+extension UTType {
+    /// A row dragged inside the sidebar: its node id. Declared in Info.plist.
+    static let dogNode = UTType(exportedAs: "io.github.mtgr18977.dogbrowser.node")
+}
+
+/// Drops a dragged row before, into or after this one, by where the pointer is over it.
+@MainActor
+struct RowDrop: DropDelegate {
+    let target: Int64
+    @Binding var place: TrailStore.DropPlace?
+    let model: BrowserModel
+
+    static func place(at y: CGFloat) -> TrailStore.DropPlace {
+        y < TreeRowView.height * 0.25 ? .before : y > TreeRowView.height * 0.75 ? .after : .into
+    }
+
+    func dropEntered(info: DropInfo) { place = Self.place(at: info.location.y) }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        place = Self.place(at: info.location.y)
+        return DropProposal(operation: .move)
+    }
+
+    func dropExited(info: DropInfo) { place = nil }
+
+    func performDrop(info: DropInfo) -> Bool {
+        let place = Self.place(at: info.location.y)
+        self.place = nil
+        guard let item = info.itemProviders(for: [.dogNode]).first else { return false }
+        _ = item.loadDataRepresentation(forTypeIdentifier: UTType.dogNode.identifier) { data, _ in
+            guard let data, let id = Int64(String(decoding: data, as: UTF8.self)) else { return }
+            Task { @MainActor in model.drop(id, on: target, place) }
+        }
+        return true
     }
 }
 

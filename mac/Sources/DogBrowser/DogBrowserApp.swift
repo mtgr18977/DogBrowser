@@ -95,6 +95,18 @@ struct DogCommands: Commands {
             Button("Reabrir página fechada") { model.reopenLastClosed() }
                 .keyboardShortcut("t", modifiers: [.command, .shift])
         }
+        CommandGroup(after: .importExport) {
+            Button("Importar favoritos…") { model.importBookmarksVisible = true }
+            Button("Importar farejada (Markdown da área de transferência)") { model.importMarkdown() }
+        }
+        CommandGroup(after: .textEditing) {
+            Button("Procurar na página…") { model.openFind() }
+                .keyboardShortcut("f")
+            Button("Procurar próximo") { model.findNext() }
+                .keyboardShortcut("g")
+            Button("Procurar anterior") { model.findNext(backwards: true) }
+                .keyboardShortcut("g", modifiers: [.command, .shift])
+        }
         CommandGroup(after: .sidebar) {
             Button("Buscar nas farejadas") {
                 model.sidebarVisibility = .all
@@ -104,6 +116,8 @@ struct DogCommands: Commands {
             Divider()
             Button("Recarregar página") { model.reload() }
                 .keyboardShortcut("r")
+            Button(model.readerOpen ? "Sair do modo de leitura" : "Modo de leitura") { model.toggleReader() }
+                .keyboardShortcut("r", modifiers: [.command, .shift])
             Button("Aumentar") { model.zoom(1.1) }
                 .keyboardShortcut("+")
             Button("Diminuir") { model.zoom(1 / 1.1) }

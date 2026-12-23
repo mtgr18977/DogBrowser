@@ -48,6 +48,9 @@ Quando a página não tem mais histórico, `Alt+←` vai para a página de onde 
 | `⌘[` / `⌘]` | Voltar / avançar |
 | `⌥⌘↑` | Ir para a página de onde esta veio |
 | `⌘R` | Recarregar |
+| `⇧⌘R` | [Modo de leitura](modo-de-leitura.md) (`Esc` ou `⇧⌘R` de novo para sair) |
+| `⌘F` | Procurar na página |
+| `⌘G` / `⇧⌘G` | Próximo / anterior resultado na página |
 | `⌘W` | Fechar a página (e as de baixo) |
 | `⇧⌘T` | Reabrir a última fechada |
 | `⇧⌘N` | Nova farejada |
@@ -67,7 +70,7 @@ No Mac, use `⌘` no lugar de `Ctrl` e `⌥` no lugar de `Alt`.
 | `Alt+clique` | Duplica a página mesmo que o endereço já esteja aberto |
 | Clique com a rodinha num item da árvore | Fecha a página |
 | Botão redondo ao passar o mouse no item | Fecha a página |
-| Clique direito num item da árvore | Renomear, emoji, copiar como Markdown, regras do site. No Mac: renomear, copiar endereço, mover |
-| Arrastar itens da árvore | Reorganiza as farejadas (Windows e Linux) |
+| Clique direito num item da árvore | Renomear, emoji, copiar como Markdown, regras do site (no Mac, elas ficam no escudo da barra de ferramentas) |
+| Arrastar itens da árvore | Reorganiza as farejadas |
 
 Os atalhos funcionam mesmo com o foco dentro da página.

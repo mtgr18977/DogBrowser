@@ -37,12 +37,8 @@ Um mesmo perfil pode ser usado nos dois sistemas: ligue a sincronização no Win
 | Fundo translúcido | Mica | a barra lateral do macOS, sempre translúcida |
 | Atualização automática | sim | ainda não: baixe o `.dmg` novo |
 | Perfis | sim | ainda não |
-| Modo de leitura | sim | ainda não |
-| Procurar na página | sim | ainda não |
-| Importar favoritos e Markdown | sim | ainda não; o que você importar no Windows chega pela sincronização |
-| Emoji e copiar como Markdown | sim | ainda não |
 | Painel de downloads | sim | ainda não; os arquivos vão para a pasta Downloads |
-| Reorganizar a árvore | arrastando | clique direito > Mover para cima ou para baixo |
+| Modo de leitura | `F9` | `⇧⌘R`, como no Safari |
 | Ligar o app a um `.conf` | sim | não; exporte e importe em Ajustes > Arquivo .conf |
 | Dados | `%LOCALAPPDATA%\DogBrowser` | `~/Library/Application Support/DogBrowser` |
 
