@@ -15,10 +15,13 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication
 
 from . import __version__
+from .core import widevine
 from .core.profiles import DEFAULT_ID, Profiles
 from .core.urls import from_args, from_typed
 from .resources import data_file
 from .services import profile_lock
+
+FLAGS = "QTWEBENGINE_CHROMIUM_FLAGS"
 
 
 def _dir(variable: str, fallback: str) -> Path:
@@ -99,6 +102,9 @@ def main(argv: list[str] | None = None) -> int:
         # The GTK integration is what lets pages see our light/dark choice (prefers-color-scheme),
         # and it brings the desktop's own file dialogs and fonts.
         os.environ["QT_QPA_PLATFORMTHEME"] = "gtk3"
+
+    module = widevine.find(Path.home())
+    os.environ[FLAGS] = widevine.with_flag(os.environ.get(FLAGS, ""), module)  # read when the engine starts
 
     from .web import register_scheme
 

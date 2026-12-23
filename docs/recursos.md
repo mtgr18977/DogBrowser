@@ -13,6 +13,7 @@ O Dog Browser é feito de três apps nativos que usam o mesmo formato de dados. 
 | Reabrir páginas fechadas (30 dias) | ✓ | ✓ | ✓ |
 | Web apps com links no lugar e regras por site | ✓ | ✓ | ✓ |
 | Popups de login e pagamento | ✓ | ✓ | ✓ |
+| Netflix, Spotify e outros com DRM | ✓ | não testado | ◐ [com o Widevine de outro navegador](linux.md#netflix-spotify-e-drm) |
 | Arrastar itens na árvore | ✓ | ✓ | ✓ |
 | Emoji nos itens da árvore | ✓ | ✓ | ✓ |
 | Copiar farejada como Markdown | ✓ | ✓ | ✓ |

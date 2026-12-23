@@ -1136,7 +1136,6 @@ public sealed partial class MainWindow : Window, IPageHost
             "Listas de filtros:",
             string.Join("\n", DogBrowser.Adblock.FilterLists.Default
                 .Select(l => $"• {l.Name}: {l.License}")),
-            $"• {DogBrowser.Adblock.FilterLists.ResourcesCredit}",
             $"• {DogBrowser.Adblock.FilterLists.ScriptletsCredit}",
             "",
             "Atalhos: Ctrl+L endereço · Ctrl+W fechar · Ctrl+Shift+T reabrir · Ctrl+Shift+N nova farejada",

@@ -91,8 +91,8 @@ public sealed class AdblockService : IDisposable
             }
             if (texts.Count + trusted.Count == 0)
                 throw new InvalidOperationException("No filter list could be downloaded and none is cached.");
-            // Older versions downloaded this file every day. It now ships with the app.
-            File.Delete(Path.Combine(_cacheDir, ResourcesFile));
+            // Older versions downloaded Brave's resources every day. No list used them.
+            File.Delete(Path.Combine(_cacheDir, "resources.json"));
 
             var engine = await Task.Run(() =>
             {
@@ -139,17 +139,12 @@ public sealed class AdblockService : IDisposable
     }
 
     /// <summary>
-    /// File name of the scriptlet resources built from uBlock Origin by tools/build-scriptlets.mjs.
+    /// File name of the scriptlets and redirect bodies built from uBlock Origin by tools/build-scriptlets.mjs.
     /// Looked for in the cache folder first, then next to the app (<see cref="BundledDir"/>).
-    /// Without it, scriptlet filters (such as the ones removing YouTube video ads) are skipped.
+    /// Without it, scriptlet filters (such as the ones removing YouTube video ads) are skipped,
+    /// and redirect filters only block.
     /// </summary>
     public const string ScriptletsFile = "scriptlets.json";
-
-    /// <summary>
-    /// File name of Brave's resources. They can run inside pages, so they come only from
-    /// the app folder, at the version fixed in the build, and never from a download.
-    /// </summary>
-    public const string ResourcesFile = "resources.json";
 
     /// <summary>Folder with files shipped with the app; defaults to the app folder.</summary>
     public string BundledDir { get; init; } = AppContext.BaseDirectory;
@@ -159,15 +154,8 @@ public sealed class AdblockService : IDisposable
         var scriptlets = Path.Combine(_cacheDir, ScriptletsFile);
         if (!File.Exists(scriptlets))
             scriptlets = Path.Combine(BundledDir, ScriptletsFile);
-        // adblock-rust replaces resources on each call, so merge the JSON arrays first.
-        var parts = new[] { Path.Combine(BundledDir, ResourcesFile), scriptlets }
-            .Where(File.Exists)
-            .Select(f => File.ReadAllText(f).Trim())
-            .Where(t => t.StartsWith('[') && t.EndsWith(']') && t.Length > 2)
-            .Select(t => t[1..^1])
-            .ToList();
-        if (parts.Count > 0)
-            engine.UseResources("[" + string.Join(',', parts) + "]");
+        if (File.Exists(scriptlets))
+            engine.UseResources(File.ReadAllText(scriptlets));
     }
 
     private bool IsStale() => LastUpdated is not { } t || DateTimeOffset.UtcNow - t > RefreshInterval;

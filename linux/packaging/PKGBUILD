@@ -29,7 +29,7 @@ package() {
     python3 -m compileall -q -s "$pkgdir" "$app"
 
     install -m644 "$_repo/src/DogBrowser.App/Browser/page-script.js" \
-        "$reader"/{Readability,Readability-readerable,reader}.js "$_repo"/build/{scriptlets,resources}.json "$app/data/"
+        "$reader"/{Readability,Readability-readerable,reader}.js "$_repo/build/scriptlets.json" "$app/data/"
     install -m755 "$_repo/native/dogblock/target/release/libdogblock.so" "$app/data/"
     install -m644 "$_repo/linux/packaging/dogbrowser-256.png" "$app/data/dogbrowser.png"
 

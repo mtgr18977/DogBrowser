@@ -110,7 +110,7 @@ public class AdblockEngineTests
     }
 
     [Fact]
-    public async Task Brave_resources_come_from_the_app_and_never_from_the_network_or_the_cache()
+    public async Task Redirect_bodies_come_with_the_app_and_what_older_versions_downloaded_is_gone()
     {
         static string Noop(string body) =>
             $$"""[{"name":"noop.js","aliases":["noopjs"],"kind":{"mime":"application/javascript"},"content":"{{Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(body))}}"}]""";
@@ -119,8 +119,8 @@ public class AdblockEngineTests
         {
             var app = Directory.CreateDirectory(Path.Combine(root, "app")).FullName;
             var cache = Directory.CreateDirectory(Path.Combine(root, "cache")).FullName;
-            File.WriteAllText(Path.Combine(app, AdblockService.ResourcesFile), Noop("shipped"));
-            var stale = Path.Combine(cache, AdblockService.ResourcesFile); // left by an older version
+            File.WriteAllText(Path.Combine(app, AdblockService.ScriptletsFile), Noop("shipped"));
+            var stale = Path.Combine(cache, "resources.json");
             File.WriteAllText(stale, Noop("downloaded"));
 
             var lists = new[] { new FilterListSource("test", "Test", "https://lists.test/a.txt", null, "x") };
@@ -153,12 +153,17 @@ public class AdblockEngineTests
         var sw = Stopwatch.StartNew();
         using var e = AdblockEngine.FromRules(Read("easylist.txt", "easyprivacy.txt"), Read("filters.txt", "quick-fixes.txt"));
         var compile = sw.Elapsed;
-        // Same merge the service does: Brave's resources plus uBlock Origin's scriptlets, if built.
-        var parts = new[] { "resources.json", "scriptlets.json" }.Select(f => Path.Combine(dir!, f)).Where(File.Exists)
-            .Select(f => File.ReadAllText(f).Trim()[1..^1]).ToList();
         var hasScriptlets = File.Exists(Path.Combine(dir!, "scriptlets.json"));
-        if (parts.Count > 0)
-            Assert.True(e.UseResources("[" + string.Join(',', parts) + "]"));
+        if (hasScriptlets)
+        {
+            var resources = File.ReadAllText(Path.Combine(dir!, "scriptlets.json"));
+            Assert.True(e.UseResources(resources));
+            // uBlock Origin's redirect bodies are in the file too, by name and by alias.
+            using var r = AdblockEngine.FromRules("||a.example^$script,redirect=noopjs\n||b.example^$image,redirect=1x1.gif");
+            Assert.True(r.UseResources(resources));
+            Assert.StartsWith("data:application/javascript", r.Check("https://a.example/x.js", "https://example.org/", "script").RedirectDataUrl);
+            Assert.StartsWith("data:image/gif", r.Check("https://b.example/x.gif", "https://example.org/", "image").RedirectDataUrl);
+        }
 
         var requests = new (string Url, string Type)[]
         {
