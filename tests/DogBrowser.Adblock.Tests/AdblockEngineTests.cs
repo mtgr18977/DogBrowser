@@ -109,6 +109,37 @@ public class AdblockEngineTests
         }
     }
 
+    [Fact]
+    public async Task Brave_resources_come_from_the_app_and_never_from_the_network_or_the_cache()
+    {
+        static string Noop(string body) =>
+            $$"""[{"name":"noop.js","aliases":["noopjs"],"kind":{"mime":"application/javascript"},"content":"{{Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(body))}}"}]""";
+        var root = Directory.CreateTempSubdirectory("dogblock-").FullName;
+        try
+        {
+            var app = Directory.CreateDirectory(Path.Combine(root, "app")).FullName;
+            var cache = Directory.CreateDirectory(Path.Combine(root, "cache")).FullName;
+            File.WriteAllText(Path.Combine(app, AdblockService.ResourcesFile), Noop("shipped"));
+            var stale = Path.Combine(cache, AdblockService.ResourcesFile); // left by an older version
+            File.WriteAllText(stale, Noop("downloaded"));
+
+            var lists = new[] { new FilterListSource("test", "Test", "https://lists.test/a.txt", null, "x") };
+            var handler = new FakeHandler(_ => Rules);
+            using var svc = new AdblockService(cache, lists, new HttpClient(handler)) { BundledDir = app };
+            await svc.StartAsync(TestContext.Current.CancellationToken);
+
+            var r = svc.Check("https://cdn.example.com/ad.js", "https://example.org/", "script");
+            Assert.Equal(BlockDecision.Redirect, r.Decision);
+            Assert.EndsWith(Convert.ToBase64String("shipped"u8), r.RedirectDataUrl);
+            Assert.Equal(["https://lists.test/a.txt"], handler.Requests.Select(u => u.ToString()));
+            Assert.False(File.Exists(stale));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     /// <summary>
     /// Real-list benchmark. Runs only when DOG_LISTS_DIR points at a folder with
     /// easylist.txt, easyprivacy.txt and filters.txt (CI downloads them).

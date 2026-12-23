@@ -48,8 +48,9 @@ LISTS = (
         "https://ublockorigin.github.io/uAssets/filters/quick-fixes.txt",
         "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/quick-fixes.txt"), trusted=True),
 )  # fmt: skip
-RESOURCES = FilterList("resources.json", (
-    "https://raw.githubusercontent.com/brave/adblock-resources/master/dist/resources.json",))  # fmt: skip
+# Brave's resources and uBlock Origin's scriptlets run inside pages, so they ship with the app,
+# at the versions fixed in the build, and are never downloaded.
+RESOURCES = ("resources.json", "scriptlets.json")
 
 
 def _load_library() -> ctypes.CDLL:
@@ -191,7 +192,8 @@ class Adblocker:
             texts = [(source, self._fetch(source)) for source in LISTS]
             if not any(text for _, text in texts):
                 raise OSError("nenhuma lista de bloqueio pôde ser baixada")
-            self._fetch(RESOURCES)
+            # Older versions downloaded this file every day.
+            (self._cache / "resources.json").unlink(missing_ok=True)
             engine = Engine.from_rules(
                 "\n".join(t for s, t in texts if t and not s.trusted), "\n".join(t for s, t in texts if t and s.trusted)
             )
@@ -228,9 +230,9 @@ class Adblocker:
     def _load_resources(self, engine: Engine) -> None:
         """Scriptlets and redirect bodies are not part of a serialized engine. Each call replaces them all, so merge."""
         merged = []
-        for path in (self._cache / RESOURCES.id, data_file("scriptlets.json")):
+        for name in RESOURCES:
             try:
-                merged += json.loads(path.read_text("utf-8"))
+                merged += json.loads(data_file(name).read_text("utf-8"))
             except (OSError, ValueError) as e:
                 log.info("ad-block resources: %s", e)
         if merged:

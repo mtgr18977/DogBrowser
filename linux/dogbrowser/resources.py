@@ -11,6 +11,7 @@ _IN_REPO = {
     "Readability-readerable.js": "src/DogBrowser.App/Browser/Reader/Readability-readerable.js",
     "reader.js": "src/DogBrowser.App/Browser/Reader/reader.js",
     "scriptlets.json": "build/scriptlets.json",
+    "resources.json": "build/resources.json",
     "libdogblock.so": "native/dogblock/target/release/libdogblock.so",
     "dogbrowser.png": "linux/packaging/dogbrowser-256.png",
 }
