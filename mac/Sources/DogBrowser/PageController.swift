@@ -69,9 +69,15 @@ final class PageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
         if shownView === wv { shownView = nil }
     }
 
+    /// Every page and login window, when a private window closes.
+    func closeAll() {
+        for popup in popups { popup.close() }
+        for id in Array(liveViews.keys) { drop(id) }
+    }
+
     private func makeConfiguration() -> WKWebViewConfiguration {
         let config = WKWebViewConfiguration()
-        config.websiteDataStore = .default()
+        config.websiteDataStore = model.websiteData
         config.applicationNameForUserAgent = Self.applicationName
         config.preferences.isElementFullscreenEnabled = true
         // Like Safari: window.open only from a click or key, so a page cannot open windows in a loop.
@@ -181,7 +187,8 @@ final class PageController: NSObject, WKNavigationDelegate, WKUIDelegate, WKScri
             if body["option"] as? Bool == true { mods.insert(.option) }
             openLink(url, from: wv, modifiers: mods)
         case "favicon":
-            if let url = body["url"] as? String, UrlSafety.isWeb(url), model.trails.get(wv.nodeId) != nil {
+            // The sidebar downloads icons outside the page, through a cache on disk: not from a private window.
+            if !model.isPrivate, let url = body["url"] as? String, UrlSafety.isWeb(url), model.trails.get(wv.nodeId) != nil {
                 model.trails.updatePage(wv.nodeId, faviconUrl: url)
             }
         default:

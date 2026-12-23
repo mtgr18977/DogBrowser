@@ -1,3 +1,4 @@
+import Combine
 import DogCore
 import Foundation
 import WebKit
@@ -20,7 +21,14 @@ final class Adblocker: ObservableObject {
     @Published private(set) var status = "Carregando…"
     @Published private(set) var busy = false
 
-    init(model: BrowserModel) { self.model = model }
+    /// A private window uses the rules the normal window compiled, instead of its own.
+    private let followed: Adblocker?
+    private var following: AnyCancellable?
+
+    init(model: BrowserModel, following followed: Adblocker? = nil) {
+        self.model = model
+        self.followed = followed
+    }
 
     var enabled: Bool {
         get { model.db.getSetting("adblock.enabled") != "false" }
@@ -43,6 +51,15 @@ final class Adblocker: ObservableObject {
     }
 
     func start() {
+        if let followed {
+            following = followed.$ruleList.sink { [weak self] list in
+                MainActor.assumeIsolated {
+                    self?.ruleList = list
+                    self?.model.pages.adblockChanged()
+                }
+            }
+            return
+        }
         store.lookUpContentRuleList(forIdentifier: Self.identifier) { [weak self] list, _ in
             MainActor.assumeIsolated {
                 guard let self else { return }

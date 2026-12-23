@@ -20,13 +20,18 @@ struct TreeRow: Identifiable, Equatable {
 @MainActor
 final class BrowserModel: ObservableObject {
     let dataDir: URL
+    /// The window this private one was opened from; nil in the normal window.
+    private let source: BrowserModel?
+    var isPrivate: Bool { source != nil }
     let db: SqliteStore
     let trails: TrailStore
     let sites: SiteRuleSet
     let router: NavigationRouter
     let deviceId: String
     lazy var pages = PageController(model: self)
-    lazy var adblock = Adblocker(model: self)
+    lazy var adblock = Adblocker(model: self, following: source?.adblock)
+    /// Cookies, logins and cache. A private window has its own, only in memory.
+    lazy var websiteData: WKWebsiteDataStore = isPrivate ? .nonPersistent() : .default()
     lazy var sync = SyncController(model: self)
 
     @Published private(set) var rows: [TreeRow] = []
@@ -52,9 +57,19 @@ final class BrowserModel: ObservableObject {
     private var saveStateWork: DispatchWorkItem?
     private var toastWork: DispatchWorkItem?
 
-    init(dataDir: URL) throws {
+    convenience init(dataDir: URL) throws {
+        self.init(dataDir: dataDir, db: try SqliteStore(path: dataDir.appendingPathComponent("dog.db").path), source: nil)
+    }
+
+    /// A private window: the settings of `source`, and everything else empty and only in memory.
+    convenience init(privateFrom source: BrowserModel) {
+        self.init(dataDir: source.dataDir, db: .privateCopy(of: source.db), source: source)
+    }
+
+    private init(dataDir: URL, db: SqliteStore, source: BrowserModel?) {
         self.dataDir = dataDir
-        db = try SqliteStore(path: dataDir.appendingPathComponent("dog.db").path)
+        self.db = db
+        self.source = source
         trails = TrailStore(repo: db)
         sites = SiteRuleSet(userRules: db.loadSiteRules())
         router = NavigationRouter(store: trails, rules: sites)
@@ -100,6 +115,13 @@ final class BrowserModel: ObservableObject {
         adblock.start()
         sync.start()
         if let cur = currentId { select(cur) }
+    }
+
+    /// The private window closed: its pages stop, and what they stored goes away.
+    func endPrivateWindow() {
+        guard isPrivate else { return }
+        pages.closeAll()
+        websiteData.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) {}
     }
 
     // MARK: tree
@@ -303,10 +325,12 @@ final class BrowserModel: ObservableObject {
     }
 
     func applyAppearance() {
-        switch appearance.theme {
-        case .system: NSApp.appearance = nil
-        case .light: NSApp.appearance = NSAppearance(named: .aqua)
-        case .dark: NSApp.appearance = NSAppearance(named: .darkAqua)
+        if !isPrivate { // the whole app has one light/dark setting, and the normal window owns it
+            switch appearance.theme {
+            case .system: NSApp.appearance = nil
+            case .light: NSApp.appearance = NSAppearance(named: .aqua)
+            case .dark: NSApp.appearance = NSAppearance(named: .darkAqua)
+            }
         }
         pages.applyAppearance()
     }
