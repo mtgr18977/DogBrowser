@@ -343,12 +343,17 @@ def profile_lock(data_dir: Path) -> QLockFile:
     return lock
 
 
-def open_profile(profiles: Profiles, profile: Profile) -> bool:
-    """Starts this same Dog again for another profile. If it is already open, that one comes forward."""
+def relaunch(profiles: Profiles, profile: Profile, private: bool = False) -> tuple[str, list[str]]:
+    """The command that starts this same Dog again, for a profile or for a private window with its settings."""
     program, *args = sys.orig_argv[: len(sys.orig_argv) - len(sys.argv) + 1]
     if profiles.cache_root.parent == profiles.data_root:  # only --data-dir puts one inside the other
         args += ["--data-dir", str(profiles.data_root)]
-    started, _ = QProcess.startDetached(program, [*args, "--profile", profile.id])
+    return program, [*args, "--profile", profile.id, *["--incognito"] * private]
+
+
+def open_profile(profiles: Profiles, profile: Profile, private: bool = False) -> bool:
+    """If the profile is already open, its window comes forward. A private window is always a new one."""
+    started, _ = QProcess.startDetached(*relaunch(profiles, profile, private))
     return started
 
 

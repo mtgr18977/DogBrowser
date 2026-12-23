@@ -8,10 +8,9 @@ Atualizada em 23/12/2026, na versão v0.1.71.
 |---|:-:|
 | [Assinatura](#assinatura) | 3 |
 | [Testar em máquinas reais](#testar-em-máquinas-reais) | 11 |
-| [Windows](#windows) | 2 |
 | [Mac](#mac) | 11 |
 | [Linux](#linux) | 1 |
-| [Segurança](#segurança) | 2 |
+| [Segurança](#segurança) | 1 |
 
 **Esforço** é uma estimativa: *pequeno* cabe em um PR com outros itens, *médio* pede um PR só dele, *grande* pede mais de um PR ou um estudo antes.
 
@@ -43,13 +42,6 @@ O CI compila, instala e abre os três apps, mas não tem conta do Google, placa 
 | T10 | Linux | Compartilhar uma tela e uma janela numa chamada do Google Meet, no Hyprland | O seletor do sistema abre, e quem está na chamada vê a imagem |
 | T11 | Linux | [Instalar o Widevine](linux.md#netflix-spotify-e-drm) e tocar algo na Netflix e no Spotify | O vídeo e a música tocam |
 
-## Windows
-
-| # | Tarefa | Hoje | Esforço |
-|---|---|---|---|
-| W1 | Escolher o buscador pelo menu | Só pelo arquivo `.conf` | Pequeno |
-| W2 | Escolher, por site, o que fazer com janelas novas | Só pelo arquivo `.conf` | Pequeno |
-
 ## Mac
 
 O app do Mac é o que está mais longe do Windows.
@@ -79,7 +71,6 @@ O app do Mac é o que está mais longe do Windows.
 | # | Tarefa | Depende de |
 |---|---|---|
 | S1 | Windows: conferir a assinatura do instalador antes de atualizar, além do SHA-256 | A1 |
-| S2 | Windows e Linux: fixar a versão dos recursos do bloqueador que vêm da Brave, como já é feito com os scriptlets do uBlock Origin | Nada |
 
 ## Como usar esta página
 

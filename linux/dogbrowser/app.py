@@ -78,12 +78,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--data-dir", type=Path, help="usa outra pasta para dados e cache")
     parser.add_argument("--debug", action="store_true", help="mostra mensagens no terminal")
     parser.add_argument("--version", action="version", version=f"Dog Browser {__version__}")
-    parser.add_argument("--incognito", action="store_true", help=argparse.SUPPRESS)
+    # The name Chromium uses, which is also what Omarchy's private-browser key passes.
+    parser.add_argument("--incognito", action="store_true", help="abre uma janela anônima")
     parser.add_argument("--smoke-test", metavar="ARQUIVO", help=argparse.SUPPRESS)
     parser.add_argument("--screenshots", metavar="PASTA", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
-    if args.incognito:  # what Omarchy's private-browser key passes: never open a normal window in its place
-        return _refuse("O Dog ainda não tem janela anônima. Nada foi aberto.")
     logging.basicConfig(level=logging.DEBUG if args.debug else logging.WARNING, format="%(name)s: %(message)s")
 
     root = args.data_dir.absolute() if args.data_dir else _dir("XDG_DATA_HOME", ".local/share")
@@ -124,7 +123,8 @@ def main(argv: list[str] | None = None) -> int:
 
     url = from_args(args.url) or (from_typed(" ".join(args.url)) if args.url else None)
     socket_path, lock = str(data / "dog.sock"), profile_lock(data)
-    if not lock.tryLock(100):
+    # A private window writes nothing here, so it does not need the profile for itself. Each one starts clean.
+    if not args.incognito and not lock.tryLock(100):
         if _hand_over(socket_path, url):
             return 0
         print("O Dog já está aberto, mas não respondeu.", file=sys.stderr)
@@ -132,8 +132,8 @@ def main(argv: list[str] | None = None) -> int:
 
     from .window import MainWindow
 
-    window = MainWindow(profiles, profile)
-    server = _listen(socket_path, window)
+    window = MainWindow(profiles, profile, private=args.incognito)
+    server = None if args.incognito else _listen(socket_path, window)
     window.show()
     if args.smoke_test or args.screenshots:
         from . import tours
@@ -150,10 +150,11 @@ def main(argv: list[str] | None = None) -> int:
     heartbeat.start()
 
     code = app.exec()
-    server.close()
+    if server:
+        server.close()
     window.shutdown()
     window.deleteLater()
     app.processEvents()
     window.store.close()
-    lock.unlock()
+    lock.unlock()  # does nothing if this window never held it
     return code

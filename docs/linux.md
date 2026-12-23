@@ -29,7 +29,7 @@ O atalho de navegador do Omarchy abre o navegador padrão do sistema. Então bas
 | No Omarchy | No Dog |
 |---|---|
 | Trocar para um tema claro ou escuro | Com o tema em "Sistema", o Dog e os sites mudam junto, na hora |
-| Atalho de navegador anônimo | Mostra um aviso e não abre nada: o Dog ainda não tem janela anônima |
+| Atalho de navegador anônimo | Abre uma [janela anônima](janela-anonima.md) do Dog |
 | Web apps do Omarchy | Continuam no Chromium |
 
 ## O que é igual ao Windows
@@ -43,6 +43,7 @@ O atalho de navegador do Omarchy abre o navegador padrão do sistema. Então bas
 | Banco local, sincronização e `.conf` | os mesmos formatos, então dá para usar a mesma pasta em Windows, Mac e Linux |
 | Favoritos | importa do Chromium, Chrome, Brave, Edge e Vivaldi, ou de um HTML exportado |
 | [Perfis](perfis-e-conf.md) | cada um na sua janela, com logins e farejadas próprios. `dogbrowser --profile trabalho` abre direto |
+| [Janela anônima](janela-anonima.md) | `Ctrl+Shift+P`, ou `dogbrowser --incognito` no terminal |
 | Ligar o app a um `.conf` | sim, e aqui o Dog também aplica na hora o que você editar no arquivo |
 | Atalhos | os mesmos, e [mais alguns](atalhos.md#só-no-linux); `F1` mostra todos |
 
@@ -107,6 +108,9 @@ Precisa de `base-devel`, `rust`, `nodejs` e `git`, além das dependências do pa
 git clone --depth 1 --branch 1.77.4 https://github.com/gorhill/uBlock.git /tmp/ublock
 mkdir -p build
 node tools/build-scriptlets.mjs /tmp/ublock/src/js/resources/scriptlets.js build/scriptlets.json
+
+# recursos da Brave (a versão fica em BRAVE_RESOURCES_COMMIT, no build.yml)
+curl -fsSL -o build/resources.json https://raw.githubusercontent.com/brave/adblock-resources/f86113be156df2728634820d8b53fbda6d7da84f/dist/resources.json
 
 linux/scripts/build-package.sh 0.1.0 --syncdeps    # linux/dist/DogBrowser-linux-x86_64.pkg.tar.zst
 ```

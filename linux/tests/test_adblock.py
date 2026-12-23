@@ -24,15 +24,20 @@ def test_blocks_hides_and_survives_the_cache():
         Engine.deserialize(b"lixo")
 
 
-def test_bundled_scriptlets_and_redirects(tmp_path):
-    blocker = Adblocker(tmp_path, True)
-    (tmp_path / "resources.json").write_text(
-        '[{"name":"noop.js","aliases":[],"kind":{"mime":"application/javascript"},"content":"KGZ1bmN0aW9uKCl7fSkoKQ=="}]'
-    )
+def test_bundled_scriptlets_and_redirects(tmp_path, monkeypatch):
+    noop = '[{"name":"noop.js","aliases":[],"kind":{"mime":"application/javascript"},"content":"%s"}]'
+    shipped, real = tmp_path / "shipped.json", adblock.data_file
+    shipped.write_text(noop % "KGZ1bmN0aW9uKCl7fSkoKQ==")
+    monkeypatch.setattr(adblock, "data_file", lambda name: shipped if name == "resources.json" else real(name))
+    # Older versions downloaded this file: only the one that ships with the app counts.
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    (cache / "resources.json").write_text(noop % "YmFpeGFkbw==")
+    blocker = Adblocker(cache, True)
     e = Engine.from_rules("||t.example^$script,redirect=noop.js\n", "example.org##+js(set-constant, dogTest, true)\n")
     blocker._load_resources(e)
     code, body = e.check("https://t.example/x.js", "https://example.org/", "script")
-    assert code == REDIRECT and body.startswith("data:application/javascript")
+    assert code == REDIRECT and body == "data:application/javascript;base64,KGZ1bmN0aW9uKCl7fSkoKQ=="
     assert "dogTest" in e.cosmetic("https://example.org/")["injected_script"]
 
 
@@ -43,13 +48,15 @@ def test_refresh_falls_back_and_then_uses_the_cache(tmp_path, monkeypatch):
         asked.append(url)
         if "easylist.to" in url or "github.io" in url:
             raise OSError("fora do ar")
-        return RULES if url.endswith("easylist.txt") else "[]" if url.endswith(".json") else "! vazia"
+        return RULES if url.endswith("easylist.txt") else "! vazia"
 
     monkeypatch.setattr(adblock, "_download", download)
+    (tmp_path / "resources.json").write_text("[]")
     changes = []
     b = Adblocker(tmp_path, True, lambda: changes.append(1))
     b.refresh()
     assert changes and b.engine.check("https://ads.example.com/x", "https://a.example/", "image")[0] == BLOCK
+    assert not any(url.endswith(".json") for url in asked) and not (tmp_path / "resources.json").exists()
 
     asked.clear()
     again = Adblocker(tmp_path, True)

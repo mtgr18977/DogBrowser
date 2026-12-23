@@ -18,7 +18,7 @@ O motor das páginas é o do Edge (WebView2) no Windows, o do Safari (WebKit) no
 | Atualização confere tamanho e SHA-256 | ✓ | — | ✓ | O instalador só roda se for exatamente o arquivo publicado no GitHub. Sem o SHA-256 do GitHub, não atualiza |
 | Sync e importação só aceitam endereços web | ✓ | ✓ | ✓ | Um arquivo na pasta do Drive ou um Markdown não planta `file://` nem `javascript:` na árvore |
 | Modelo de busca precisa ser `http(s)` com `{0}` | ✓ | ✓ | ✓ | Um modelo inválido vindo do `.conf` ou do sync volta para o DuckDuckGo em vez de travar a caixa de endereço |
-| Scriptlets do uBlock Origin de uma versão fixa | ✓ | — | ✓ | O CI usa uma tag revisada (`UBO_TAG` no workflow), não o que estiver no `main` do projeto |
+| Scriptlets do uBlock Origin e recursos da Brave de uma versão fixa | ✓ | — | ✓ | O CI usa versões fixas (`UBO_TAG` e `BRAVE_RESOURCES_COMMIT` no workflow), não o que estiver no `main` dos projetos, e o app não baixa outras |
 | Desinstalador só apaga uma pasta chamada "Dog Browser" | ✓ | — | — | Se alguém instalou numa pasta própria, ela não é apagada inteira |
 | Só a página na tela usa atalhos e `window.close()` | ✓ | — | ✓ (uma página só fecha a si mesma) | Uma página em segundo plano não fecha nem troca a página que você está lendo |
 | Avisos (`alert`, `confirm`, `prompt`) só da página na tela, com opção de silenciar | — (do WebView2) | ✓ | ✓ | Uma página em loop de `alert()` não trava o navegador |
@@ -36,7 +36,7 @@ O motor das páginas é o do Edge (WebView2) no Windows, o do Safari (WebKit) no
 | A pasta de sync tem a sua árvore inteira (endereços e títulos) em texto | Não compartilhe a pasta `DogBrowser` do Drive com ninguém. Quem pode escrever nela pode mudar a sua árvore e as suas configurações sincronizadas |
 | O arquivo `.conf` ligado a um perfil é lido a cada início | Guarde-o numa pasta só sua |
 | Pacotes ainda sem assinatura de código | O Windows e o macOS mostram um aviso na primeira vez, e o pacote do Linux não é assinado. Baixe só da [página de releases](https://github.com/mtgr18977/DogBrowser/releases) |
-| As listas e os recursos do bloqueador são baixados pelo app | Vêm direto de quem as publica (EasyList, uBlock Origin, Brave), por HTTPS. É o mesmo modelo do uBlock Origin |
+| As listas do bloqueador são baixadas pelo app | Vêm direto de quem as publica (EasyList, uBlock Origin), por HTTPS. É o mesmo modelo do uBlock Origin |
 
 ## Encontrou um problema de segurança?
 
