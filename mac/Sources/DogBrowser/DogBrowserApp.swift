@@ -55,7 +55,7 @@ struct DogBrowserApp: App {
         Window("Dog Browser", id: "main") {
             MainView()
                 .environmentObject(model)
-                .focusedSceneObject(model)
+                .background(WindowHook(model: model))
                 .onOpenURL { url in model.navigate(typed: url.absoluteString) } // links from other apps, when Dog Browser is the default browser
                 .onAppear {
                     model.start()
@@ -86,11 +86,10 @@ struct DogBrowserApp: App {
 
 struct DogCommands: Commands {
     @ObservedObject var model: BrowserModel
-    @FocusedObject private var focused: BrowserModel?
     @Environment(\.openWindow) private var openWindow
 
     /// The window in front: a command there must never open a page in another one.
-    private var target: BrowserModel { focused ?? model }
+    private var target: BrowserModel { FrontWindow.model ?? model }
 
     var body: some Commands {
         SidebarCommands()
