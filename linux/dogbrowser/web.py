@@ -405,6 +405,7 @@ class PageView(QWebEngineView):
         super().__init__(parent)
         self.node_id, self.web, self.trails = node_id, web, trails
         self.blocked = 0
+        self.dropped = False  # on its way out: scripts still running answer while the engine page is destroyed
         self.reader_open = False
         self.looks_readable = False
         self.loading = False
@@ -472,6 +473,8 @@ class PageView(QWebEngineView):
         self.state_changed.emit(self)
 
     def _set_readable(self, result) -> None:
+        if self.dropped:
+            return
         self.looks_readable = result is True
         self.state_changed.emit(self)
 
@@ -551,6 +554,8 @@ class PageView(QWebEngineView):
         self.web_page.runJavaScript(source, OUR_WORLD.value, self._reader_toggled)
 
     def _reader_toggled(self, result) -> None:
+        if self.dropped:
+            return
         self.reader_open = result == "opened"
         self.state_changed.emit(self)
 

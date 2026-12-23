@@ -51,7 +51,6 @@ O atalho de navegador do Omarchy abre o navegador padrão do sistema. Então bas
 |---|---|---|
 | Motor | WebView2 (Edge) | Qt WebEngine (Chromium) |
 | Perfis | sim | ainda não |
-| Importar Markdown | sim | ainda não |
 | Senhas salvas | sim | não: o Qt WebEngine não guarda senhas. Os logins continuam abertos entre uma sessão e outra |
 | Netflix, Spotify e outros com DRM | sim | não, sem instalar o Widevine à parte |
 | Google Drive | pasta do app oficial | o Google não tem app para Linux; use uma pasta do Syncthing, Dropbox ou rclone |
@@ -109,7 +108,7 @@ dbus-run-session -- scripts/portal-smoke-test.sh /tmp/portal.txt    # o pacote i
 
 | Arquivo | O que faz |
 |---|---|
-| `dogbrowser/core/` | Árvore, roteador, SQLite, sincronização, `.conf` e cores. Sem Qt, coberto por testes |
+| `dogbrowser/core/` | Árvore, roteador, SQLite, sincronização, favoritos, Markdown, `.conf` e cores. Sem Qt, coberto por testes |
 | `dogbrowser/adblock.py` | O `native/dogblock` por ctypes, mais o download e o cache das listas |
 | `dogbrowser/web.py` | Perfil do Chromium, filtro de requisições, páginas vivas e popups |
 | `dogbrowser/window.py` | A janela e as ações |

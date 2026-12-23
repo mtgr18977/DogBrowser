@@ -16,7 +16,7 @@ O Dog Browser é feito de três apps nativos que usam o mesmo formato de dados. 
 | Arrastar itens na árvore | ✓ | ◐ mover para cima e para baixo, pelo menu | ✓ |
 | Emoji nos itens da árvore | ✓ | ✗ | ✓ |
 | Copiar farejada como Markdown | ✓ | ✗ | ✓ |
-| Importar farejada de Markdown | ✓ | ✗ | ✗ |
+| Importar farejada de Markdown | ✓ | ✗ | ✓ |
 | Procurar na página | ✓ | ✗ | ✓ |
 | [Modo de leitura](modo-de-leitura.md) | ✓ | ✗ | ✓ |
 | Páginas mantidas carregadas | 6 | 12 | 6 |

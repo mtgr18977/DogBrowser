@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from dogbrowser.core import appearance, bookmarks, conf, stamp, urls
+from dogbrowser.core import appearance, bookmarks, conf, markdown, stamp, urls
 from dogbrowser.core.router import Action, Origin, Request, Router
 from dogbrowser.core.sites import PopupPolicy, SiteRule, SiteRules
 from dogbrowser.core.store import Store
@@ -432,3 +432,45 @@ def test_finds_browser_profiles_by_name(tmp_path):
     (tmp_path / "chromium" / "Default").mkdir(parents=True)  # no bookmarks: not listed
     found = bookmarks.find_sources(tmp_path)
     assert [(s.browser, s.profile) for s in found] == [("Google Chrome", "Pessoal"), ("Google Chrome", "Profile 2")]
+
+
+# ---- Markdown ----
+
+
+def test_markdown_matches_windows_and_comes_back(trails):
+    head = trails.create_trailhead("Pesquisa")
+    a = trails.add_child(head.id, "https://a.com", "Página [A]")
+    trails.add_child(a.id, "https://a.com/x_(1)", "A1")
+    trails.add_child(head.id, "https://b.com", "B")
+    text = markdown.export(trails, head)
+    assert text == (
+        "- Pesquisa\n  - [Página \\[A\\]](https://a.com)\n    - [A1](https://a.com/x_(1%29)\n  - [B](https://b.com)\n"
+    )
+    copy = markdown.add_to_tree(trails, text, "Importada")
+    (folder,) = trails.children(copy.id)
+    first, second = trails.children(folder.id)
+    assert (folder.kind, folder.title, first.title, second.url) == (
+        Kind.FOLDER,
+        "Pesquisa",
+        "Página [A]",
+        "https://b.com",
+    )
+    assert trails.children(first.id)[0].url == "https://a.com/x_(1%29"
+
+
+def test_markdown_from_other_apps(trails):
+    text = """# Links
+
+* [ ] [Tarefa](https://todo.example)
+\t* https://bare.example
+1. Pasta
+   - [Dentro](<https://in.example>)
+   - [Arquivo](file:///etc/passwd)
+"""
+    head = markdown.add_to_tree(trails, text.replace("\n", "\r\n"), "X")
+    task, folder = trails.children(head.id)
+    assert (task.title, trails.children(task.id)[0].url) == ("Tarefa", "https://bare.example")
+    inside, file = trails.children(folder.id)
+    assert (inside.url, file.kind, file.title, file.url) == ("https://in.example", Kind.FOLDER, "Arquivo", None)
+    before = len(trails.children(None))
+    assert markdown.add_to_tree(trails, "só um texto\n", "X") is None and len(trails.children(None)) == before
