@@ -184,12 +184,13 @@ struct CosmeticJson<'a> {
     hide_selectors: Vec<&'a String>,
     procedural_actions: Vec<&'a String>,
     exceptions: Vec<&'a String>,
-    injected_script: &'a str,
+    injected_script: String,
     generichide: bool,
 }
 
 /// Returns, as JSON, the cosmetic resources for a page URL:
 /// `{hide_selectors, procedural_actions, exceptions, injected_script, generichide}`.
+/// Run `injected_script` inside a block or function: it declares names of its own.
 #[no_mangle]
 pub unsafe extern "C" fn dog_engine_url_cosmetic_resources(e: *const DogEngine, url: *const c_char) -> *mut c_char {
     if e.is_null() {
@@ -198,11 +199,17 @@ pub unsafe extern "C" fn dog_engine_url_cosmetic_resources(e: *const DogEngine, 
     let Some(url) = str_arg(url) else { return ptr::null_mut() };
     guard(ptr::null_mut(), || {
         let r = (*e).engine.url_cosmetic_resources(url);
+        // uBlock Origin's scriptlets read this object, which the extension declares. Without it the first
+        // scriptlet of every page throws and is lost, and the engine puts them in a random order.
+        let injected_script = match r.injected_script.as_str() {
+            "" => String::new(),
+            code => format!("const scriptletGlobals = {{}};\n{code}"),
+        };
         let json = CosmeticJson {
             hide_selectors: r.hide_selectors.iter().collect(),
             procedural_actions: r.procedural_actions.iter().collect(),
             exceptions: r.exceptions.iter().collect(),
-            injected_script: &r.injected_script,
+            injected_script,
             generichide: r.generichide,
         };
         to_c_string(serde_json::to_string(&json).unwrap_or_default())
@@ -313,6 +320,9 @@ mod tests {
             assert!(untrusted.contains("plain") && !untrusted.contains("trustedX"), "{untrusted}");
             let trusted = read(dog_engine_new(c("").as_ptr(), rules.as_ptr()));
             assert!(trusted.contains("trustedX"), "{trusted}");
+            assert!(trusted.contains("\"const scriptletGlobals = {};"), "{trusted}");
+            let none = read(dog_engine_new(c("").as_ptr(), ptr::null()));
+            assert!(!none.contains("scriptletGlobals"), "{none}");
         }
     }
 
