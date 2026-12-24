@@ -80,7 +80,7 @@ Serviços com DRM precisam do Widevine, um módulo do Google. O Dog não pode di
 
 Depois, feche e abra o Dog. Menu > **Netflix, Spotify e DRM…** mostra se ele encontrou o módulo e qual é a versão. Para usar outro, abra com `QTWEBENGINE_CHROMIUM_FLAGS="--widevine-path=/caminho/libwidevinecdm.so"`.
 
-O CI toca um vídeo protegido de teste, mas não tem conta na Netflix nem no Spotify. A qualidade máxima do vídeo é decisão de cada serviço.
+A Netflix e o Spotify foram testados num computador real, e o CI toca um vídeo protegido de teste a cada versão. A qualidade máxima do vídeo é decisão de cada serviço.
 
 ## Senhas
 

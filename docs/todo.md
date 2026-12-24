@@ -2,12 +2,11 @@
 
 Esta é a lista do que vem a seguir no Dog Browser. O que já funciona em cada sistema está em [O que funciona em cada sistema](recursos.md).
 
-Atualizada em 23/12/2026, na versão v0.1.71.
+Atualizada em 24/12/2026, na versão v0.1.112. Os testes em máquinas reais (T1 a T13) passaram no Windows, no Mac e no Linux, inclusive o guia de [instalação](instalacao-e-atualizacoes.md).
 
 | Parte | Itens |
 |---|:-:|
 | [Assinatura](#assinatura) | 3 |
-| [Testar em máquinas reais](#testar-em-máquinas-reais) | 13 |
 | [Segurança](#segurança) | 1 |
 
 **Esforço** é uma estimativa: *pequeno* cabe em um PR com outros itens, *médio* pede um PR só dele, *grande* pede mais de um PR ou um estudo antes.
@@ -21,26 +20,6 @@ Sem assinatura, o Windows e o macOS mostram um aviso na instalação. O CI já e
 | A1 | Windows: pedir a assinatura gratuita na [SignPath Foundation](https://signpath.org) e, com a aprovação, criar a variável `SIGNPATH_ORGANIZATION_ID` e o segredo `SIGNPATH_API_TOKEN` no repositório | Aprovação da SignPath |
 | A2 | Mac: criar a conta Apple Developer (US$ 99 por ano) e os [segredos de assinatura](macos.md#assinatura) | Decidir se vale o custo |
 | A3 | Linux: assinar o pacote, para o `pacman -U https://…` funcionar direto | Criar uma chave GPG do projeto |
-
-## Testar em máquinas reais
-
-O CI compila, instala e abre os três apps, mas não tem conta do Google, placa de vídeo nem serviços pagos. Se algo falhar, [abra uma issue](https://github.com/mtgr18977/DogBrowser/issues) com o número do teste.
-
-| # | Sistema | O que testar | Deu certo se |
-|---|---|---|---|
-| T1 | Linux | Abrir no Hyprland, com a placa de vídeo do computador | A janela não pisca nem fica preta |
-| T2 | Linux | Entrar na conta do Google | O login termina e o Gmail abre |
-| T3 | Linux | Usar YouTube, Gmail, Fastmail e Claude | Funcionam, e os vídeos do YouTube não têm anúncio |
-| T4 | Linux | Tornar o Dog o navegador padrão e usar o atalho de navegador do Omarchy | O atalho abre o Dog |
-| T5 | Windows | Menu > **Tornar o Dog o navegador padrão** | Um link de outro app abre no Dog |
-| T6 | Windows | Tocar algo na Netflix e no Spotify (DRM) | O vídeo e a música tocam |
-| T7 | Mac | Arrastar a barra de um vídeo longo no YouTube | A imagem acompanha o som |
-| T8 | Windows, Mac | Entrar num site que abre janela de login (Google ou Claude) | A janela abre com o clique e o login termina |
-| T9 | Todos | Seguir o guia de [instalação](instalacao-e-atualizacoes.md) do começo ao fim | Os passos batem com o que aparece na tela |
-| T10 | Linux | Compartilhar uma tela e uma janela numa chamada do Google Meet, no Hyprland | O seletor do sistema abre, e quem está na chamada vê a imagem |
-| T11 | Linux | [Instalar o Widevine](linux.md#netflix-spotify-e-drm) e tocar algo na Netflix e no Spotify | O vídeo e a música tocam |
-| T12 | Linux | Entrar num site, guardar a senha, sair e entrar de novo | O Dog pergunta se guarda e, depois, se preenche |
-| T13 | Mac | Ver vídeos do YouTube que costumam ter anúncio | Os vídeos começam direto, sem anúncio |
 
 ## Segurança
 
